@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GHUB</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GHUB">
+<style>
+  :root {
+    --bg: #f4f6f4; --card: #ffffff; --text: #16241b; --muted: #5a6b60;
+    --primary: #1a472a; --accent: #f2b705; --border: #d5dfd7;
+    --danger: #c62828; --warn: #d97706; --ok: #1b5e20;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1a13; --card: #18291e; --text: #f0f5f1; --muted: #9eb3a4;
+      --border: #2a4232;
+    }
+  }
+  [data-theme="light"] { --bg:#f4f6f4; --card:#ffffff; --text:#16241b; --muted:#5a6b60; --border:#d5dfd7; }
+  [data-theme="dark"] { --bg:#0f1a13; --card:#18291e; --text:#f0f5f1; --muted:#9eb3a4; --border:#2a4232; }
+  * { box*sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--text); padding-bottom:80px; }
+  header { background:var(--primary); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:10; }
+  header h1 { margin:0; font-size:20px; letter-spacing:1px; color:var(--accent); }
+  .theme-btn { background:rgba(255,255,255,0.15); border:none; color:#fff; padding:6px 10px; border-radius:8px; font-size:12px; }
+  .container { padding:14px; max-width:600px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .btn { background:var(--primary); color:#fff; border:none; padding:12px 16px; border-radius:10px; font-size:15px; font-weight:600; width:100%; cursor:pointer; }
+  .btn-accent { background:var(--accent); color:#111; }
+  .btn-danger { background:var(--danger); color:#fff; }
+  .btn-sm { padding:8px 12px; font-size:13px; width:auto; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tab { flex:1; text-align:center; padding:10px 6px; border-radius:10px; background:var(--card); border:1px solid var(--border); font-weight:600; font-size:12px; cursor:pointer; }
+  .tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+  .badge { display:inline-block; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700; color:#fff; }
+  .b-ok { background:var(--ok); } .b-warn { background:var(--warn); } .b-danger { background:var(--danger); }
+  input, select, textarea { width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); margin-top:4px; margin-bottom:10px; font-size:15px; }
+  label { font-size:13px; font-weight:600; color:var(--muted); }
+  .checks { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 12px; }
+  .chk { display:flex; align-items:center; gap:6px; font-size:13px; background:var(--bg); padding:8px; border-radius:8px; border:1px solid var(--border); }
+  .chk input { width:auto; margin:0; }
+  .hidden { display:none; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  small { color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>GHUB</h1>
+  <div>
+    <button class="theme-btn" onclick="cycleTheme()" id="themeBtn">Auto</button>
+    <button class="theme-btn hidden" onclick="logout()" id="logoutBtn">Lock</button>
+  </div>
+</header>
+
+<div class="container">
+  <div id="loginView" class="card">
+    <h2 style="margin-top:0">Crew Sign In</h2>
+    <label>Enter your 4-Digit PIN</label>
+    <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••">
+    <button class="btn btn-accent" onclick="doLogin()">Unlock GHUB</button>
+    <p id="loginErr" style="color:var(--danger);font-size:13px;"></p>
+  </div>
+
+  <div id="appView" class="hidden">
+    <div class="tabs">
+      <div class="tab active" id="tabFleet" onclick="showTab('fleet')">Fleet</div>
+      <div class="tab" id="tabDown" onclick="showTab('down')">Down</div>
+      <div class="tab" id="tabIssue" onclick="showTab('issue')">Report</div>
+      <div class="tab hidden" id="tabLeader" onclick="showTab('leader')">Leader</div>
+    </div>
+
+    <div id="fleetTab">
+      <div class="row" style="margin-bottom:10px;">
+        <select id="groupFilter" onchange="renderFleet()" style="margin:0;flex:1;">
+          <option value="All">All Equipment (39)</option>
+          <option value="Trucks">Trucks (5)</option>
+          <option value="Mowers">Mowers (7)</option>
+          <option value="Small Equipment">Small Equipment (18)</option>
+          <option value="Trailers & Spray">Trailers & Spray (9)</option>
+        </select>
+        <select id="crewFilter" onchange="renderFleet()" style="margin:0;flex:1;">
+          <option value="All">All Crews</option>
+        </select>
+      </div>
+      <div id="equipmentList"></div>
+    </div>
+
+    <div id="downTab" class="hidden">
+      <div id="downList"></div>
+    </div>
+
+    <div id="formCard" class="card hidden">
+      <div class="row">
+        <h3 id="formTitle" style="margin:0"></h3>
+        <button class="btn btn-sm" style="background:var(--muted)" onclick="closeForm()">Cancel</button>
+      </div>
+      <small id="formSub"></small>
+      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">
+
+      <div id="meterWrap">
+        <label id="meterLabel">Current Reading</label>
+        <input type="number" step="0.1" id="meterInput">
+        <small id="meterWarn" style="color:var(--danger);display:none;">⚠️ Lower than last recorded reading!</small>
+      </div>
+
+      <div id="serviceWrap">
+        <label>Service Performed</label>
+        <div class="checks" id="serviceChecks"></div>
+      </div>
+
+      <div id="severityWrap" class="hidden">
+        <label>Issue Severity</label>
+        <select id="severityInput">
+          <option value="Routine">Routine (Safe to run)</option>
+          <option value="Needs Attention Soon">Needs Attention Soon (Runs, needs shop)</option>
+          <option value="Out of Service">Out of Service (Do Not Run)</option>
+        </select>
+      </div>
+
+      <label>Notes / Parts Used</label>
+      <textarea id="notesInput" rows="3" placeholder="Optional details..."></textarea>
+
+      <label>Photo (Optional — uploads to Google Drive)</label>
+      <input type="file" id="photoInput" accept="image/*" capture="environment">
+
+      <button class="btn btn-accent" id="submitBtn" onclick="submitLog()">Submit Log</button>
+      <p id="formMsg" style="font-size:13px;"></p>
+    </div>
+
+    <div id="issueTab" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">Report Broken Equipment / Issue</h3>
+        <label>Select Asset</label>
+        <select id="issueAssetSelect"></select>
+        <button class="btn btn-danger" onclick="openIssueFromTab()">Continue to Issue Report</button>
+      </div>
+    </div>
+
+    <div id="leaderTab" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">🚨 Open Alerts & Service Due</h3>
+        <div id="leaderAlerts"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Recent Service Logs</h3>
+        <div id="leaderLogs"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbzSpqNvDNJ4YuNReSpQMw9J_wV26TCA77uAC9zH35CdsGfgcoR-Gppf1pKSr985evLy/exec';
+let state = { user: null, equipment: [], recentLogs: [], selected: null, logType: 'Service' };
+
+const CHECKLISTS = {
+  Truck: ['Oil & Filter Change','Tire Rotation','Engine Air Filter','Wiper Blades','Brake/ABS Check','Fluids Check','Misc Repair'],
+  Mower: ['Oil & Filter Change','Blow/Clean Air Filter','Sharpen/Replace Blades','Grease Fittings','Deck Cleanout','Deck Belt / Pulley','Tire Pressure','Hydro Fluid Check','Misc Repair'],
+  Loader: ['Engine Oil & Filter','Air Filter Service','Grease Pivot Points','Track Tension Check','Hydraulic Check','Misc Repair'],
+  Handheld: ['Blow/Clean Air Filter','Spark Plug','Fuel Filter / Vent','Carb / Fuel Issue','Grease Gearbox','Sharpen Blades','Starter Rope','Misc Repair'],
+  Washer: ['Oil Change','Air Filter','Spark Plug','Pump/Hose Check','Fuel Stabilizer','Misc Repair'],
+  Trailer: ['Tire Pressure/Tread','Wheel Bearings/Grease','Lights & Wiring','Hitch/Chains','Brake Check','Pump/Tank Check','Misc Repair']
+};
+
+function checklistFor(eq) {
+  if (eq.Category === 'Trucks') return CHECKLISTS.Truck;
+  if (eq.Category === 'Mowers') return CHECKLISTS.Mower;
+  if (eq.Sub_Type === 'Mini Track Loader') return CHECKLISTS.Loader;
+  if (eq.Sub_Type === 'Pressure Washer') return CHECKLISTS.Washer;
+  if (eq.Category === 'Trailers & Spray') return CHECKLISTS.Trailer;
+  return CHECKLISTS.Handheld;
+}
+
+const themes = ['auto','light','dark'];
+function cycleTheme() {
+  const cur = localStorage.getItem('ghub_theme') || 'auto';
+  const next = themes[(themes.indexOf(cur)+1)%3];
+  localStorage.setItem('ghub_theme', next);
+  applyTheme();
+}
+function applyTheme() {
+  const t = localStorage.getItem('ghub_theme') || 'auto';
+  document.documentElement.setAttribute('data-theme', t === 'auto' ? '' : t);
+  document.getElementById('themeBtn').textContent = t[0].toUpperCase()+t.slice(1);
+}
+applyTheme();
+
+async function doLogin() {
+  const pin = document.getElementById('pinInput').value.trim();
+  const res = await fetch(`${API_URL}?action=login&pin=${encodeURIComponent(pin)}`).then(r=>r.json());
+  if (!res.ok) { document.getElementById('loginErr').textContent = res.error || 'Invalid PIN'; return; }
+  state.user = res.user;
+  localStorage.setItem('ghub_user', JSON.stringify(res.user));
+  enterApp();
+}
+
+function logout() { localStorage.removeItem('ghub_user'); location.reload(); }
+
+async function enterApp() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  document.getElementById('logoutBtn').classList.remove('hidden');
+  if (state.user.role === 'Leader') document.getElementById('tabLeader').classList.remove('hidden');
+  const res = await fetch(`${API_URL}?action=init`).then(r=>r.json());
+  state.equipment = res.equipment || [];
+  state.recentLogs = res.recentLogs || [];
+  const crews = [...new Set(state.equipment.map(e=>e.Crew).filter(Boolean))];
+  const cf = document.getElementById('crewFilter');
+  cf.innerHTML = '<option value="All">All Crews</option>' + crews.map(c=>`<option>${c}</option>`).join('');
+  document.getElementById('issueAssetSelect').innerHTML = state.equipment.map(e=>`<option value="${e.Asset_ID}">${e.Asset_ID} — ${e.Name}</option>`).join('');
+  renderFleet();
+  renderDown();
+  if (state.user.role === 'Leader') renderLeader();
+}
+
+function statusBadge(eq) {
+  if (eq.Status === 'Out of Service') return '<span class="badge b-danger">OUT OF SERVICE</span>';
+  if (eq.Status === 'Needs Attention Soon') return '<span class="badge b-warn">NEEDS ATTENTION</span>';
+  if (Number(eq.Oil_Interval) > 0) {
+    const used = Number(eq.Current_Reading) - Number(eq.Last_Oil_Service_Reading);
+    if (used >= Number(eq.Oil_Interval)) return '<span class="badge b-danger">SERVICE OVERDUE</span>';
+    if (used >= Number(eq.Oil_Interval)*0.9) return '<span class="badge b-warn">SERVICE SOON</span>';
+  }
+  return '<span class="badge b-ok">ACTIVE</span>';
+}
+
+function renderFleet() {
+  const grp = document.getElementById('groupFilter').value;
+  const crw = document.getElementById('crewFilter').value;
+  const list = state.equipment.filter(e => (grp==='All'||e.Category===grp) && (crw==='All'||e.Crew===crw));
+  document.getElementById('equipmentList').innerHTML = list.map(e => `
+    <div class="card">
+      <div class="row"><strong>${e.Name}</strong>${statusBadge(e)}</div>
+      <small>${e.Asset_ID} • ${e.Make_Model} • SN/VIN: ${e.Serial_VIN}</small><br>
+      <small>Crew: ${e.Crew} ${e.Meter_Type!=='Date' ? `• ${e.Current_Reading} ${e.Meter_Type}` : ''}</small>
+      ${e.Known_Issue ? `<div style="color:var(--warn);font-size:12px;margin-top:4px;">⚠️ ${e.Known_Issue}</div>` : ''}
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Service</button>
+        <button class="btn btn-sm btn-danger" onclick="openForm('${e.Asset_ID}','Issue')">Report Issue</button>
+        ${e.Manual_URL ? `<a class="btn btn-sm btn-accent" style="text-decoration:none;" href="${e.Manual_URL}" target="_blank">Manual</a>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function renderDown() {
+  const down = state.equipment.filter(e => e.Status === 'Out of Service' || e.Status === 'Needs Attention Soon');
+  document.getElementById('tabDown').textContent = down.length ? `Down (${down.length})` : 'Down';
+  down.sort((a, b) => (a.Status === 'Out of Service' ? -1 : 1));
+  document.getElementById('downList').innerHTML = down.length
+    ? down.map(e => `
+      <div class="card" style="border-left: 4px solid ${e.Status === 'Out of Service' ? 'var(--danger)' : 'var(--warn)'};">
+        <div class="row"><strong>${e.Name}</strong>${statusBadge(e)}</div>
+        <small>${e.Asset_ID} • ${e.Make_Model} • SN/VIN: ${e.Serial_VIN}</small>
+        <div style="margin-top:8px;padding:8px;border-radius:8px;background:var(--bg);font-size:13px;">
+          <strong>What's wrong:</strong> ${e.Known_Issue || 'No notes recorded yet.'}
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Repair / Service</button>
+          <button class="btn btn-sm btn-danger" onclick="openForm('${e.Asset_ID}','Issue')">Update Issue</button>
+        </div>
+      </div>`).join('')
+    : '<div class="card"><small>✅ All equipment is currently active with no open breakdowns.</small></div>';
+}
+
+function openForm(assetId, type) {
+  const eq = state.equipment.find(x=>x.Asset_ID===assetId);
+  state.selected = eq; state.logType = type;
+  document.getElementById('formCard').classList.remove('hidden');
+  document.getElementById('fleetTab').classList.add('hidden');
+  document.getElementById('downTab').classList.add('hidden');
+  document.getElementById('issueTab').classList.add('hidden');
+  document.getElementById('formTitle').textContent = `${type}: ${eq.Name}`;
+  document.getElementById('formSub').textContent = `${eq.Asset_ID} • SN/VIN: ${eq.Serial_VIN}`;
+  document.getElementById('meterWrap').classList.toggle('hidden', eq.Meter_Type === 'Date');
+  document.getElementById('meterLabel').textContent = `Current ${eq.Meter_Type} (Last: ${eq.Current_Reading})`;
+  document.getElementById('meterInput').value = eq.Current_Reading || '';
+  document.getElementById('serviceWrap').classList.toggle('hidden', type !== 'Service');
+  document.getElementById('severityWrap').classList.toggle('hidden', type !== 'Issue');
+  document.getElementById('serviceChecks').innerHTML = checklistFor(eq).map(c=>`<label class="chk"><input type="checkbox" value="${c}">${c}</label>`).join('');
+  document.getElementById('meterInput').oninput = () => {
+    const val = Number(document.getElementById('meterInput').value);
+    document.getElementById('meterWarn').style.display = (val < Number(eq.Current_Reading)) ? 'block' : 'none';
+  };
+}
+
+function openIssueFromTab() { openForm(document.getElementById('issueAssetSelect').value, 'Issue'); }
+function closeForm() {
+  document.getElementById('formCard').classList.add('hidden');
+  document.getElementById('fleetTab').classList.remove('hidden');
+}
+
+async function submitLog() {
+  const eq = state.selected;
+  const reading = document.getElementById('meterInput').value;
+  const services = [...document.querySelectorAll('#serviceChecks input:checked')].map(i=>i.value);
+  const file = document.getElementById('photoInput').files[0];
+  let photoBase64 = '', photoName = '', photoType = '';
+  if (file) {
+    photoName = file.name; photoType = file.type;
+    photoBase64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+  }
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('formMsg').textContent = 'Saving...';
+  const payload = {
+    techName: state.user.name, role: state.user.role, assetId: eq.Asset_ID, assetName: eq.Name,
+    logType: state.logType, reading, services, severity: document.getElementById('severityInput').value,
+    notes: document.getElementById('notesInput').value, photoBase64, photoName, photoType
+  };
+  const res = await fetch(API_URL, { method:'POST', body: JSON.stringify(payload) }).then(r=>r.json());
+  document.getElementById('submitBtn').disabled = false;
+  if (res.ok) {
+    document.getElementById('formMsg').textContent = '✅ Saved!';
+    setTimeout(() => { closeForm(); enterApp(); }, 800);
+  } else {
+    document.getElementById('formMsg').textContent = '❌ ' + res.error;
+  }
+}
+
+function showTab(t) {
+  ['fleet','down','issue','leader'].forEach(k => {
+    document.getElementById(k+'Tab').classList.toggle('hidden', k!==t);
+    document.getElementById('tab'+k[0].toUpperCase()+k.slice(1)).classList.toggle('active', k===t);
+  });
+  document.getElementById('formCard').classList.add('hidden');
+}
+
+function renderLeader() {
+  const alerts = state.equipment.filter(e => e.Status !== 'Active' || (Number(e.Oil_Interval)>0 && (Number(e.Current_Reading)-Number(e.Last_Oil_Service_Reading))>=Number(e.Oil_Interval)*0.9));
+  document.getElementById('leaderAlerts').innerHTML = alerts.length
+    ? alerts.map(e=>`<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>${e.Name}</strong> ${statusBadge(e)}<br><small>${e.Known_Issue || 'Approaching/Past oil interval'}</small></div>`).join('')
+    : '<small>No active alerts.</small>';
+  document.getElementById('leaderLogs').innerHTML = state.recentLogs.map(l =>
+    `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;"><strong>${l.Asset_Name}</strong> (${l.Log_Type}) — ${l.Tech_Name}<br><small>${l.Services_Performed} ${l.Notes ? '• '+l.Notes : ''}</small>${l.Photo_URL ? ` <a href="${l.Photo_URL}" target="_blank">Photo</a>` : ''}</div>`).join('');
+}
+
+const saved = localStorage.getItem('ghub_user');
+if (saved) { state.user = JSON.parse(saved); enterApp(); }
+</script>
+</body>
+</html>
