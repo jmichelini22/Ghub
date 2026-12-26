@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>GHUB</title>
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GHUB">
 <style>
   :root {
@@ -208,8 +208,16 @@ async function enterApp() {
   document.getElementById('appView').classList.remove('hidden');
   document.getElementById('logoutBtn').classList.remove('hidden');
   if (state.user.role === 'Leader') document.getElementById('tabLeader').classList.remove('hidden');
-  const res = await fetch(`${API_URL}?action=init`, { method: 'GET', redirect: 'follow' }).then(r => r.json()); state.equipment = res.equipment \vert{}\vert{} []; state.recentLogs = res.recentLogs \vert{}\vert{} []; const crews = [...new Set(state.equipment.map(e=>e.Crew).filter(Boolean))]; const cf = document.getElementById('crewFilter'); cf.innerHTML = '<option value="All">All Crews</option>' + crews.map(c=>`<option>${c}</option>`).join('');
-  document.getElementById('issueAssetSelect').innerHTML = state.equipment.map(e=>`<option value="${e.Asset_ID}">${e.Asset_ID} —${e.Name}</option>`).join('');
+  const res = await fetch(`${API_URL}?action=init`, {
+    method: 'GET',
+    redirect: 'follow'
+  }).then(r => r.json());
+  state.equipment = res.equipment || [];
+  state.recentLogs = res.recentLogs || [];
+  const crews = [...new Set(state.equipment.map(e=>e.Crew).filter(Boolean))];
+  const cf = document.getElementById('crewFilter');
+  cf.innerHTML = '<option value="All">All Crews</option>' + crews.map(c=>`<option>${c}</option>`).join('');
+  document.getElementById('issueAssetSelect').innerHTML = state.equipment.map(e=>`<option value="${e.Asset_ID}">${e.Asset_ID} — ${e.Name}</option>`).join('');
   renderFleet();
   renderDown();
   if (state.user.role === 'Leader') renderLeader();
@@ -234,7 +242,7 @@ function renderFleet() {
     <div class="card">
       <div class="row"><strong>${e.Name}</strong>${statusBadge(e)}</div>
       <small>${e.Asset_ID} • ${e.Make_Model} • SN/VIN: ${e.Serial_VIN}</small><br>
-      <small>Crew: ${e.Crew}${e.Meter_Type!=='Date' ? `• ${e.Current_Reading} ${e.Meter_Type}` : ''}</small>
+      <small>Crew: ${e.Crew} ${e.Meter_Type!=='Date' ? `• ${e.Current_Reading}${e.Meter_Type}` : ''}</small>
       ${e.Known_Issue ? `<div style="color:var(--warn);font-size:12px;margin-top:4px;">⚠️ ${e.Known_Issue}</div>` : ''}
       <div class="row" style="margin-top:10px;">
         <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Service</button>
@@ -254,4 +262,84 @@ function renderDown() {
         <div class="row"><strong>${e.Name}</strong>${statusBadge(e)}</div>
         <small>${e.Asset_ID} • ${e.Make_Model} • SN/VIN: ${e.Serial_VIN}</small>
         <div style="margin-top:8px;padding:8px;border-radius:8px;background:var(--bg);font-size:13px;">
-          <strong>What
+          <strong>What's wrong:</strong> ${e.Known_Issue || 'No notes recorded yet.'}
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Repair / Service</button>
+          <button class="btn btn-sm btn-danger" onclick="openForm('${e.Asset_ID}','Issue')">Update Issue</button>
+        </div>
+      </div>`).join('')
+    : '<div class="card"><small>✅ All equipment is currently active with no open breakdowns.</small></div>';
+}
+
+function openForm(assetId, type) {
+  const eq = state.equipment.find(x=>x.Asset_ID===assetId);
+  state.selected = eq; state.logType = type;
+  document.getElementById('formCard').classList.remove('hidden');
+  document.getElementById('fleetTab').classList.add('hidden');
+  document.getElementById('downTab').classList.add('hidden');
+  document.getElementById('issueTab').classList.add('hidden');
+  document.getElementById('formTitle').textContent = `${type}: ${eq.Name}`;
+  document.getElementById('formSub').textContent = `${eq.Asset_ID} • SN/VIN: ${eq.Serial_VIN}`;
+  document.getElementById('meterWrap').classList.toggle('hidden', eq.Meter_Type === 'Date');
+  document.getElementById('meterLabel').textContent = `Current ${eq.Meter_Type} (Last: ${eq.Current_Reading})`;
+  document.getElementById('meterInput').value = eq.Current_Reading || '';
+  document.getElementById('serviceWrap').classList.toggle('hidden', type !== 'Service');
+  document.getElementById('severityWrap').classList.toggle('hidden', type !== 'Issue');
+  document.getElementById('serviceChecks').innerHTML = checklistFor(eq).map(c=>`<label class="chk"><input type="checkbox" value="${c}">${c}</label>`).join('');
+  document.getElementById('meterInput').oninput = () => {
+    const val = Number(document.getElementById('meterInput').value);
+    document.getElementById('meterWarn').style.display = (val < Number(eq.Current_Reading)) ? 'block' : 'none';
+  };
+}
+
+function openIssueFromTab() { openForm(document.getElementById('issueAssetSelect').value, 'Issue'); }
+function closeForm() {
+  document.getElementById('formCard').classList.add('hidden');
+  document.getElementById('fleetTab').classList.remove('hidden');
+}
+
+async function submitLog() {
+  const eq = state.selected;
+  const reading = document.getElementById('meterInput').value;
+  const services = [...document.querySelectorAll('#serviceChecks input:checked')].map(i=>i.value);
+  const file = document.getElementById('photoInput').files[0];
+  let photoBase64 = '', photoName = '', photoType = '';
+  if (file) {
+    photoName = file.name; photoType = file.type;
+    photoBase64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+  }
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('formMsg').textContent = 'Saving...';
+  const payload = {
+    techName: state.user.name, role: state.user.role, assetId: eq.Asset_ID, assetName: eq.Name,
+    logType: state.logType, reading, services, severity: document.getElementById('severityInput').value,
+    notes: document.getElementById('notesInput').value, photoBase64, photoName, photoType
+  };
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  }).then(r => r.json());
+  document.getElementById('submitBtn').disabled = false;
+  if (res.ok) {
+    document.getElementById('formMsg').textContent = '✅ Saved!';
+    setTimeout(() => { closeForm(); enterApp(); }, 800);
+  } else {
+    document.getElementById('formMsg').textContent = '❌ ' + res.error;
+  }
+}
+
+function showTab(t) {
+  ['fleet','down','issue','leader'].forEach(k => {
+    document.getElementById(k+'Tab').classList.toggle('hidden', k!==t);
+    document.getElementById('tab'+k[0].toUpperCase()+k.slice(1)).classList.toggle('active', k===t);
+  });
+  document.getElementById('formCard').classList.add('hidden');
+}
+
+function renderLeader() {
+  const alerts = state.equipment.filter(e => e.Status !== 'Active' || (Number(e.Oil_Interval)>0 && (Number(e.Current_Reading)-Number(e.Last_Oil_Service_Reading))>=Number(e.Oil_Interval)*0.9));
+  document.getElementById('leaderAlerts').innerHTML = alerts.length
+    ? alerts.map(e=>
