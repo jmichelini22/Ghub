@@ -242,7 +242,7 @@ function renderFleet() {
     <div class="card">
       <div class="row"><strong>${e.Name}</strong>${statusBadge(e)}</div>
       <small>${e.Asset_ID} • ${e.Make_Model} • SN/VIN: ${e.Serial_VIN}</small><br>
-      <small>Crew: ${e.Crew} ${e.Meter_Type!=='Date' ? `• ${e.Current_Reading}${e.Meter_Type}` : ''}</small>
+      <small>Crew: ${e.Crew} ${e.Meter_Type!=='Date' ? `• ${e.Current_Reading} ${e.Meter_Type}` : ''}</small>
       ${e.Known_Issue ? `<div style="color:var(--warn);font-size:12px;margin-top:4px;">⚠️ ${e.Known_Issue}</div>` : ''}
       <div class="row" style="margin-top:10px;">
         <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Service</button>
@@ -342,4 +342,14 @@ function showTab(t) {
 function renderLeader() {
   const alerts = state.equipment.filter(e => e.Status !== 'Active' || (Number(e.Oil_Interval)>0 && (Number(e.Current_Reading)-Number(e.Last_Oil_Service_Reading))>=Number(e.Oil_Interval)*0.9));
   document.getElementById('leaderAlerts').innerHTML = alerts.length
-    ? alerts.map(e=>
+    ? alerts.map(e=>`<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>${e.Name}</strong> ${statusBadge(e)}<br><small>${e.Known_Issue || 'Approaching/Past oil interval'}</small></div>`).join('')
+    : '<small>No active alerts.</small>';
+  document.getElementById('leaderLogs').innerHTML = state.recentLogs.map(l =>
+    `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;"><strong>${l.Asset_Name}</strong> (${l.Log_Type}) — ${l.Tech_Name}<br><small>${l.Services_Performed} ${l.Notes ? '• '+l.Notes : ''}</small>${l.Photo_URL ? ` <a href="${l.Photo_URL}" target="_blank">Photo</a>` : ''}</div>`).join('');
+}
+
+const saved = localStorage.getItem('ghub_user');
+if (saved) { state.user = JSON.parse(saved); enterApp(); }
+</script>
+</body>
+</html>
