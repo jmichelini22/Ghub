@@ -59,4 +59,575 @@
     <label>Enter your 4-Digit PIN</label>
     <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••">
     <button class="btn btn-accent" id="loginBtn" onclick="doLogin()">Unlock GHUB</button>
-    <p id="loginErr" style="color:var(--danger);font
+    <p id="loginErr" style="color:var(--danger);font-size:13px;"></p>
+  </div>
+
+  <div id="appView" class="hidden">
+    <div class="tabs">
+      <div class="tab active" id="tabFleet" onclick="showTab('fleet')">Fleet</div>
+      <div class="tab" id="tabDown" onclick="showTab('down')">Down</div>
+      <div class="tab" id="tabIssue" onclick="showTab('issue')">Report</div>
+      <div class="tab hidden" id="tabAdd" onclick="showTab('add')">+ Add</div>
+      <div class="tab hidden" id="tabLeader" onclick="showTab('leader')">Leader</div>
+    </div>
+
+    <div id="fleetTab">
+      <div class="row" style="margin-bottom:10px;">
+        <select id="groupFilter" onchange="renderFleet()" style="margin:0;flex:1;">
+          <option value="All">All Equipment</option>
+          <option value="Trucks">Trucks</option>
+          <option value="Mowers">Mowers</option>
+          <option value="Small Equipment">Small Equipment</option>
+          <option value="Trailers & Spray">Trailers & Spray</option>
+        </select>
+        <select id="crewFilter" onchange="renderFleet()" style="margin:0;flex:1;">
+          <option value="All">All Crews</option>
+        </select>
+      </div>
+      <div id="equipmentList"></div>
+    </div>
+
+    <div id="downTab" class="hidden">
+      <div id="downList"></div>
+    </div>
+
+    <div id="formCard" class="card hidden">
+      <div class="row">
+        <h3 id="formTitle" style="margin:0"></h3>
+        <button class="btn btn-sm" style="background:var(--muted)" onclick="closeForm()">Cancel</button>
+      </div>
+      <small id="formSub"></small>
+      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">
+
+      <div id="meterWrap">
+        <label id="meterLabel">Current Reading</label>
+        <input type="number" step="0.1" id="meterInput">
+        <small id="meterWarn" style="color:var(--danger);display:none;">⚠️ Lower than last recorded reading!</small>
+      </div>
+
+      <div id="serviceWrap">
+        <label for="servicePerformedInput">Service Performed</label>
+        <input type="text" id="servicePerformedInput" placeholder="Type service performed (e.g. oil change, blades, belt...)" autocomplete="off">
+      </div>
+
+      <div id="severityWrap" class="hidden">
+        <label>Issue Severity</label>
+        <select id="severityInput">
+          <option value="Routine">Routine (Safe to run)</option>
+          <option value="Needs Attention Soon">Needs Attention Soon (Runs, needs shop)</option>
+          <option value="Out of Service">Out of Service (Do Not Run)</option>
+        </select>
+      </div>
+
+      <label>Notes / Parts Used</label>
+      <textarea id="notesInput" rows="3" placeholder="Optional details..."></textarea>
+
+      <label>Photo (Optional — uploads to Google Drive)</label>
+      <input type="file" id="photoInput" accept="image/*" capture="environment">
+
+      <button class="btn btn-accent" id="submitBtn" onclick="submitLog()">Submit Log</button>
+      <p id="formMsg" style="font-size:13px;"></p>
+    </div>
+
+    <div id="editCard" class="card hidden">
+      <div class="row">
+        <h3 style="margin:0">Edit Equipment</h3>
+        <button class="btn btn-sm" style="background:var(--muted)" onclick="closeEdit()">Cancel</button>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">
+
+      <label>Asset # (Optional)</label>
+      <input type="text" id="editAssetId" placeholder="e.g. TRK-06">
+
+      <label>Display Name</label>
+      <input type="text" id="editName">
+
+      <label>Category</label>
+      <select id="editCategory">
+        <option value="Trucks">Trucks</option>
+        <option value="Mowers">Mowers</option>
+        <option value="Small Equipment">Small Equipment</option>
+        <option value="Trailers & Spray">Trailers & Spray</option>
+      </select>
+
+      <label>Year / Make / Model or Brand / Model</label>
+      <input type="text" id="editMakeModel">
+
+      <label>VIN / Serial #</label>
+      <input type="text" id="editSerialVin">
+
+      <label>Current Reading</label>
+      <input type="number" step="0.1" id="editReading">
+
+      <label>Assigned Crew</label>
+      <input type="text" id="editCrew">
+
+      <label>Status</label>
+      <select id="editStatus">
+        <option value="Active">Active</option>
+        <option value="Needs Attention Soon">Needs Attention Soon</option>
+        <option value="Out of Service">Out of Service</option>
+      </select>
+
+      <button class="btn btn-accent" id="saveEditBtn" onclick="saveEquipmentEdit()">Save Changes</button>
+      <p id="editMsg" style="font-size:13px;"></p>
+    </div>
+
+    <div id="issueTab" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">Report Broken Equipment / Issue</h3>
+        <label>Select Asset</label>
+        <select id="issueAssetSelect"></select>
+        <button class="btn btn-danger" onclick="openIssueFromTab()">Continue to Issue Report</button>
+      </div>
+    </div>
+
+    <div id="addTab" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">Add New Equipment</h3>
+        <label>Equipment Type</label>
+        <select id="newType" onchange="toggleAddFields()">
+          <option value="Trucks">Vehicle / Truck</option>
+          <option value="Mowers">Mower</option>
+          <option value="Small Equipment">Small Equipment / Handheld</option>
+          <option value="Trailers & Spray">Trailer / Spray Equipment</option>
+        </select>
+
+        <label>Asset # (Optional — can be edited later)</label>
+        <input type="text" id="newAssetId" placeholder="e.g. TRK-06 or leave blank">
+
+        <label>Display Name</label>
+        <input type="text" id="newName" placeholder="e.g. 2024 Ford F-250 or Exmark 60">
+
+        <div id="vehicleFields">
+          <label>Year / Make / Model</label>
+          <input type="text" id="newYMM" placeholder="e.g. 2024 Ford F-250">
+          <label>VIN</label>
+          <input type="text" id="newVehicleVin" placeholder="Enter 17-character VIN">
+          <label>Initial Mileage</label>
+          <input type="number" step="0.1" id="newMileage" placeholder="e.g. 42500">
+        </div>
+
+        <div id="equipFields" class="hidden">
+          <label>Brand</label>
+          <input type="text" id="newBrand" placeholder="e.g. Exmark, Stihl, Echo">
+          <label>Model</label>
+          <input type="text" id="newModel" placeholder="e.g. Lazer Z X-Series">
+          <label>Serial / VIN (if trailer or applicable)</label>
+          <input type="text" id="newEquipVin" placeholder="Optional">
+          <label>Machine Hours (if applicable)</label>
+          <input type="number" step="0.1" id="newHours" placeholder="Optional">
+        </div>
+
+        <label>Purchase Date</label>
+        <input type="date" id="newPurchaseDate">
+
+        <label>Assigned Crew (Optional)</label>
+        <input type="text" id="newCrew" placeholder="e.g. Crew 1, Shop">
+
+        <button class="btn btn-accent" id="addEquipBtn" onclick="submitNewEquipment()">Save Equipment</button>
+        <p id="addMsg" style="font-size:13px;"></p>
+      </div>
+    </div>
+
+    <div id="leaderTab" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0">🚨 Open Alerts & Service Due</h3>
+        <div id="leaderAlerts"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Recent Service Logs</h3>
+        <div id="leaderLogs"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbzSpqNvDNJ4YuNReSpQMw9J_wV26TCA77uAC9zH35CdsGfgcoR-Gppf1pKSr985evLy/exec';
+
+const OWNER_PIN = '5836';
+const ALLOWED_ADD_PINS = ['5836', '0346', '1340', '5067'];
+const LOCAL_USERS = {
+  '5836': { name: 'Groundhog Landscape Management', role: 'Leader', canAdd: true, canEdit: true },
+  '0346': { name: 'Cristian Gonzalez', role: 'Leader', canAdd: true, canEdit: false },
+  '1340': { name: 'Raymond Rodriguez', role: 'Leader', canAdd: true, canEdit: false },
+  '5067': { name: 'Kevin Michelini', role: 'Worker', canAdd: true, canEdit: false }
+};
+
+let state = { user: null, equipment: [], recentLogs: [], selected: null, editing: null, logType: 'Service' };
+
+function canUserEdit() {
+  return Boolean(state.user && (state.user.pin === OWNER_PIN || state.user.canEdit));
+}
+
+const themes = ['auto','light','dark'];
+function cycleTheme() {
+  const cur = localStorage.getItem('ghub_theme') || 'auto';
+  const next = themes[(themes.indexOf(cur)+1)%3];
+  localStorage.setItem('ghub_theme', next);
+  applyTheme();
+}
+function applyTheme() {
+  const t = localStorage.getItem('ghub_theme') || 'auto';
+  document.documentElement.setAttribute('data-theme', t === 'auto' ? '' : t);
+  document.getElementById('themeBtn').textContent = t[0].toUpperCase()+t.slice(1);
+}
+applyTheme();
+
+async function apiGet(params) {
+  const qs = new URLSearchParams(params).toString();
+  const resp = await fetch(`${API_URL}?${qs}`, { redirect: 'follow' });
+  const text = await resp.text();
+  const cleaned = text.replace(/^[a-zA-Z0-9_$.]+\(([\s\S]*)\);?\s*$/, '$1');
+  try {
+    return JSON.parse(cleaned);
+  } catch (e) {
+    throw new Error('Server returned non-JSON response.');
+  }
+}
+
+async function doLogin() {
+  const pin = document.getElementById('pinInput').value.trim();
+  const errEl = document.getElementById('loginErr');
+  const btn = document.getElementById('loginBtn');
+  if (!pin) { errEl.textContent = 'Enter your PIN'; return; }
+  errEl.textContent = '';
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+
+  if (LOCAL_USERS[pin]) {
+    state.user = { ...LOCAL_USERS[pin], pin };
+    localStorage.setItem('ghub_user', JSON.stringify(state.user));
+    btn.disabled = false;
+    btn.textContent = 'Unlock GHUB';
+    enterApp();
+    return;
+  }
+
+  try {
+    const res = await apiGet({ action: 'login', pin });
+    if (res && res.ok) {
+      state.user = {
+        ...res.user,
+        pin,
+        canAdd: ALLOWED_ADD_PINS.includes(pin),
+        canEdit: pin === OWNER_PIN
+      };
+      localStorage.setItem('ghub_user', JSON.stringify(state.user));
+      enterApp();
+    } else {
+      errEl.textContent = (res && res.error) || 'Invalid PIN';
+    }
+  } catch (err) {
+    errEl.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Unlock GHUB';
+  }
+}
+
+function logout() { localStorage.removeItem('ghub_user'); location.reload(); }
+
+async function enterApp() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  document.getElementById('logoutBtn').classList.remove('hidden');
+  if (state.user.role === 'Leader') document.getElementById('tabLeader').classList.remove('hidden');
+  if (state.user.canAdd || ALLOWED_ADD_PINS.includes(state.user.pin)) {
+    document.getElementById('tabAdd').classList.remove('hidden');
+  }
+  try {
+    const res = await apiGet({ action: 'init' });
+    state.equipment = res.equipment || [];
+    state.recentLogs = res.recentLogs || [];
+  } catch (err) {
+    document.getElementById('equipmentList').innerHTML = `<div class="card"><small style="color:var(--danger)">Could not load fleet data: ${err.message}</small></div>`;
+    return;
+  }
+  const crews = [...new Set(state.equipment.map(e=>e.Crew).filter(Boolean))];
+  const cf = document.getElementById('crewFilter');
+  cf.innerHTML = '<option value="All">All Crews</option>' + crews.map(c=>`<option>${c}</option>`).join('');
+  document.getElementById('issueAssetSelect').innerHTML = state.equipment.map(e=>`<option value="${e.Asset_ID}">${e.Asset_ID} — ${e.Name}</option>`).join('');
+  renderFleet();
+  renderDown();
+  if (state.user.role === 'Leader') renderLeader();
+}
+
+function statusBadge(eq) {
+  if (eq.Status === 'Out of Service') return '<span class="badge b-danger">OUT OF SERVICE</span>';
+  if (eq.Status === 'Needs Attention Soon') return '<span class="badge b-warn">NEEDS ATTENTION</span>';
+  if (Number(eq.Oil_Interval) > 0) {
+    const used = Number(eq.Current_Reading) - Number(eq.Last_Oil_Service_Reading);
+    if (used >= Number(eq.Oil_Interval)) return '<span class="badge b-danger">SERVICE OVERDUE</span>';
+    if (used >= Number(eq.Oil_Interval)*0.9) return '<span class="badge b-warn">SERVICE SOON</span>';
+  }
+  return '<span class="badge b-ok">ACTIVE</span>';
+}
+
+function renderFleet() {
+  const grp = document.getElementById('groupFilter').value;
+  const crw = document.getElementById('crewFilter').value;
+  const allowEdit = canUserEdit();
+  const list = state.equipment.filter(e => (grp==='All'||e.Category===grp) && (crw==='All'||e.Crew===crw));
+  document.getElementById('equipmentList').innerHTML = list.map(e => `
+    <div class="card">
+      <div class="row"><strong>${e.Name}</strong>${statusBadge(e)}</div>
+      <small>${e.Asset_ID || 'No Asset #'} • ${e.Make_Model || ''} ${e.Serial_VIN ? '• SN/VIN: '+e.Serial_VIN : ''}</small><br>
+      <small>Crew: ${e.Crew || 'Unassigned'} ${e.Meter_Type!=='Date' && e.Current_Reading ? `• ${e.Current_Reading} ${e.Meter_Type}` : ''}</small>
+      ${e.Known_Issue ? `<div style="color:var(--warn);font-size:12px;margin-top:4px;">⚠️ ${e.Known_Issue}</div>` : ''}
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Service</button>
+        <button class="btn btn-sm btn-danger" onclick="openForm('${e.Asset_ID}','Issue')">Report Issue</button>
+        ${allowEdit ? `<button class="btn btn-sm btn-accent" onclick="openEdit('${e.Asset_ID}')">Edit</button>` : ''}
+        ${e.Manual_URL ? `<a class="btn btn-sm btn-accent" style="text-decoration:none;" href="${e.Manual_URL}" target="_blank">Manual</a>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function renderDown() {
+  const down = state.equipment.filter(e => e.Status === 'Out of Service' || e.Status === 'Needs Attention Soon');
+  document.getElementById('tabDown').textContent = down.length ? `Down (${down.length})` : 'Down';
+  down.sort((a, b) => (a.Status === 'Out of Service' ? -1 : 1));
+  document.getElementById('downList').innerHTML = down.length
+    ? down.map(e => `
+      <div class="card" style="border-left: 4px solid ${e.Status === 'Out of Service' ? 'var(--danger)' : 'var(--warn)'};">
+        <div class="row"><strong>${e.Name}</strong>${statusBadge(e)}</div>
+        <small>${e.Asset_ID || 'No Asset #'} • ${e.Make_Model || ''} • SN/VIN: ${e.Serial_VIN || 'N/A'}</small>
+        <div style="margin-top:8px;padding:8px;border-radius:8px;background:var(--bg);font-size:13px;">
+          <strong>What's wrong:</strong> ${e.Known_Issue || 'No notes recorded yet.'}
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Repair / Service</button>
+          <button class="btn btn-sm btn-danger" onclick="openForm('${e.Asset_ID}','Issue')">Update Issue</button>
+        </div>
+      </div>`).join('')
+    : '<div class="card"><small>✅ All equipment is currently active with no open breakdowns.</small></div>';
+}
+
+function openForm(assetId, type) {
+  const eq = state.equipment.find(x=>x.Asset_ID===assetId);
+  if (!eq) return;
+  state.selected = eq; state.logType = type;
+  document.getElementById('formCard').classList.remove('hidden');
+  document.getElementById('editCard').classList.add('hidden');
+  document.getElementById('fleetTab').classList.add('hidden');
+  document.getElementById('downTab').classList.add('hidden');
+  document.getElementById('issueTab').classList.add('hidden');
+  document.getElementById('addTab').classList.add('hidden');
+  document.getElementById('formTitle').textContent = `${type}: ${eq.Name}`;
+  document.getElementById('formSub').textContent = `${eq.Asset_ID || 'No Asset #'} • SN/VIN: ${eq.Serial_VIN || 'N/A'}`;
+  document.getElementById('meterWrap').classList.toggle('hidden', eq.Meter_Type === 'Date');
+  document.getElementById('meterLabel').textContent = `Current ${eq.Meter_Type} (Last: ${eq.Current_Reading || 0})`;
+  document.getElementById('meterInput').value = eq.Current_Reading || '';
+  document.getElementById('serviceWrap').classList.toggle('hidden', type !== 'Service');
+  document.getElementById('servicePerformedInput').value = '';
+  document.getElementById('severityWrap').classList.toggle('hidden', type !== 'Issue');
+  document.getElementById('notesInput').value = '';
+  document.getElementById('photoInput').value = '';
+  document.getElementById('formMsg').textContent = '';
+  document.getElementById('meterInput').oninput = () => {
+    const val = Number(document.getElementById('meterInput').value);
+    document.getElementById('meterWarn').style.display = (val < Number(eq.Current_Reading)) ? 'block' : 'none';
+  };
+}
+
+function openIssueFromTab() { openForm(document.getElementById('issueAssetSelect').value, 'Issue'); }
+function closeForm() {
+  document.getElementById('formCard').classList.add('hidden');
+  document.getElementById('fleetTab').classList.remove('hidden');
+}
+
+function openEdit(assetId) {
+  if (!canUserEdit()) return;
+  const eq = state.equipment.find(x => x.Asset_ID === assetId);
+  if (!eq) return;
+  state.editing = eq;
+  document.getElementById('editCard').classList.remove('hidden');
+  document.getElementById('formCard').classList.add('hidden');
+  document.getElementById('fleetTab').classList.add('hidden');
+  document.getElementById('downTab').classList.add('hidden');
+  document.getElementById('issueTab').classList.add('hidden');
+  document.getElementById('addTab').classList.add('hidden');
+  document.getElementById('editAssetId').value = eq.Asset_ID || '';
+  document.getElementById('editName').value = eq.Name || '';
+  document.getElementById('editCategory').value = eq.Category || 'Trucks';
+  document.getElementById('editMakeModel').value = eq.Make_Model || '';
+  document.getElementById('editSerialVin').value = eq.Serial_VIN || '';
+  document.getElementById('editReading').value = eq.Current_Reading ?? '';
+  document.getElementById('editCrew').value = eq.Crew || '';
+  document.getElementById('editStatus').value = eq.Status || 'Active';
+  document.getElementById('editMsg').textContent = '';
+}
+
+function closeEdit() {
+  state.editing = null;
+  document.getElementById('editCard').classList.add('hidden');
+  document.getElementById('fleetTab').classList.remove('hidden');
+}
+
+async function saveEquipmentEdit() {
+  if (!canUserEdit() || !state.editing) return;
+  const name = document.getElementById('editName').value.trim();
+  const msg = document.getElementById('editMsg');
+  if (!name) { msg.textContent = 'Display Name is required.'; return; }
+
+  const payload = {
+    action: 'editEquipment',
+    pin: state.user.pin,
+    techName: state.user.name,
+    originalAssetId: state.editing.Asset_ID,
+    assetId: document.getElementById('editAssetId').value.trim(),
+    name,
+    category: document.getElementById('editCategory').value,
+    makeModel: document.getElementById('editMakeModel').value.trim(),
+    serialVin: document.getElementById('editSerialVin').value.trim(),
+    currentReading: document.getElementById('editReading').value.trim(),
+    crew: document.getElementById('editCrew').value.trim() || 'Unassigned',
+    status: document.getElementById('editStatus').value
+  };
+
+  const btn = document.getElementById('saveEditBtn');
+  btn.disabled = true;
+  msg.textContent = 'Saving changes...';
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (res.ok) {
+      msg.textContent = '✅ Updated!';
+      setTimeout(() => { closeEdit(); enterApp(); }, 800);
+    } else {
+      msg.textContent = '❌ ' + (res.error || 'Could not update');
+    }
+  } catch (err) {
+    msg.textContent = '❌ Update failed: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function submitLog() {
+  const eq = state.selected;
+  const reading = document.getElementById('meterInput').value;
+  const serviceText = document.getElementById('servicePerformedInput').value.trim();
+  const services = serviceText ? [serviceText] : [];
+  const file = document.getElementById('photoInput').files[0];
+  let photoBase64 = '', photoName = '', photoType = '';
+  if (file) {
+    photoName = file.name; photoType = file.type;
+    photoBase64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+  }
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('formMsg').textContent = 'Saving...';
+  const payload = {
+    techName: state.user.name, role: state.user.role, assetId: eq.Asset_ID, assetName: eq.Name,
+    logType: state.logType, reading, services, severity: document.getElementById('severityInput').value,
+    notes: document.getElementById('notesInput').value, photoBase64, photoName, photoType
+  };
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (res.ok) {
+      document.getElementById('formMsg').textContent = '✅ Saved!';
+      setTimeout(() => { closeForm(); enterApp(); }, 800);
+    } else {
+      document.getElementById('formMsg').textContent = '❌ ' + res.error;
+    }
+  } catch (err) {
+    document.getElementById('formMsg').textContent = '❌ Save failed: ' + err.message;
+  } finally {
+    document.getElementById('submitBtn').disabled = false;
+  }
+}
+
+function toggleAddFields() {
+  const type = document.getElementById('newType').value;
+  const isVehicle = type === 'Trucks';
+  document.getElementById('vehicleFields').classList.toggle('hidden', !isVehicle);
+  document.getElementById('equipFields').classList.toggle('hidden', isVehicle);
+}
+
+async function submitNewEquipment() {
+  const category = document.getElementById('newType').value;
+  const isVehicle = category === 'Trucks';
+  const assetId = document.getElementById('newAssetId').value.trim();
+  const name = document.getElementById('newName').value.trim();
+  const msg = document.getElementById('addMsg');
+  if (!name) { msg.textContent = 'Please enter a Display Name.'; return; }
+
+  const payload = {
+    action: 'addEquipment',
+    pin: state.user.pin,
+    techName: state.user.name,
+    role: state.user.role,
+    category,
+    assetId,
+    name,
+    makeModel: isVehicle
+      ? document.getElementById('newYMM').value.trim()
+      : `${document.getElementById('newBrand').value.trim()} ${document.getElementById('newModel').value.trim()}`.trim(),
+    serialVin: isVehicle
+      ? document.getElementById('newVehicleVin').value.trim()
+      : document.getElementById('newEquipVin').value.trim(),
+    meterType: isVehicle ? 'Miles' : (document.getElementById('newHours').value ? 'Hours' : 'Date'),
+    initialReading: isVehicle
+      ? document.getElementById('newMileage').value.trim()
+      : document.getElementById('newHours').value.trim(),
+    purchaseDate: document.getElementById('newPurchaseDate').value,
+    crew: document.getElementById('newCrew').value.trim() || 'Unassigned'
+  };
+
+  const btn = document.getElementById('addEquipBtn');
+  btn.disabled = true;
+  msg.textContent = 'Saving equipment...';
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (res.ok) {
+      msg.textContent = '✅ Equipment added!';
+      setTimeout(() => { showTab('fleet'); enterApp(); }, 800);
+    } else {
+      msg.textContent = '❌ ' + (res.error || 'Could not save');
+    }
+  } catch (err) {
+    msg.textContent = '❌ Save failed: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function showTab(t) {
+  ['fleet','down','issue','add','leader'].forEach(k => {
+    document.getElementById(k+'Tab').classList.toggle('hidden', k!==t);
+    document.getElementById('tab'+k[0].toUpperCase()+k.slice(1)).classList.toggle('active', k===t);
+  });
+  document.getElementById('formCard').classList.add('hidden');
+  document.getElementById('editCard').classList.add('hidden');
+}
+
+function renderLeader() {
+  const alerts = state.equipment.filter(e => e.Status !== 'Active' || (Number(e.Oil_Interval)>0 && (Number(e.Current_Reading)-Number(e.Last_Oil_Service_Reading))>=Number(e.Oil_Interval)*0.9));
+  document.getElementById('leaderAlerts').innerHTML = alerts.length
+    ? alerts.map(e=>`<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>${e.Name}</strong> ${statusBadge(e)}<br><small>${e.Known_Issue || 'Approaching/Past oil interval'}</small></div>`).join('')
+    : '<small>No active alerts.</small>';
+  document.getElementById('leaderLogs').innerHTML = state.recentLogs.map(l =>
+    `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;"><strong>${l.Asset_Name}</strong> (${l.Log_Type}) — ${l.Tech_Name}<br><small>${l.Services_Performed} ${l.Notes ? '• '+l.Notes : ''}</small>${l.Photo_URL ? ` <a href="${l.Photo_URL}" target="_blank">Photo</a>` : ''}</div>`).join('');
+}
+
+const saved = localStorage.getItem('ghub_user');
+if (saved) { state.user = JSON.parse(saved); enterApp(); }
+</script>
+</body>
+</html>
