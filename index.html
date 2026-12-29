@@ -23,9 +23,12 @@
   [data-theme="dark"] { --bg:#0f1a13; --card:#18291e; --text:#f0f5f1; --muted:#9eb3a4; --border:#2a4232; }
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   body { margin:0; background:var(--bg); color:var(--text); padding-bottom:80px; }
-  header { background:var(--primary); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:10; }
+  header { background:var(--primary); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:10; gap:8px; }
   header h1 { margin:0; font-size:20px; letter-spacing:1px; color:var(--accent); }
-  .theme-btn { background:rgba(255,255,255,0.15); border:none; color:#fff; padding:6px 10px; border-radius:8px; font-size:12px; }
+  .header-right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .greeting { font-size:13px; font-weight:600; color:#fff; }
+  .timer-pill { font-size:11px; background:rgba(0,0,0,0.28); color:var(--accent); padding:4px 8px; border-radius:999px; font-weight:700; }
+  .theme-btn { background:rgba(255,255,255,0.15); border:none; color:#fff; padding:6px 10px; border-radius:8px; font-size:12px; cursor:pointer; }
   .container { padding:14px; max-width:600px; margin:0 auto; }
   .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
   .btn { background:var(--primary); color:#fff; border:none; padding:12px 16px; border-radius:10px; font-size:16px; font-weight:600; width:100%; cursor:pointer; }
@@ -51,9 +54,11 @@
 <body>
 <header>
   <h1>GHUB</h1>
-  <div>
-    <button class="theme-btn" onclick="cycleTheme()" id="themeBtn">Auto</button>
-    <button class="theme-btn hidden" onclick="logout()" id="logoutBtn">Lock</button>
+  <div class="header-right">
+    <span class="greeting hidden" id="userGreeting"></span>
+    <span class="timer-pill hidden" id="idleTimerBadge">30:00</span>
+    <button class="theme-btn" type="button" onclick="cycleTheme()" id="themeBtn">Auto</button>
+    <button class="theme-btn hidden" type="button" onclick="logout('manual')" id="logoutBtn">Lock</button>
   </div>
 </header>
 
@@ -61,9 +66,9 @@
   <div id="loginView" class="card">
     <h2 style="margin-top:0">Crew Sign In</h2>
     <label>Enter your 4-Digit PIN</label>
-    <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••">
-    <button class="btn btn-accent" id="loginBtn" onclick="doLogin()">Unlock GHUB</button>
-    <p id="loginErr" style="color:var(--danger);font-size:13px;"></p>
+    <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter'){event.preventDefault();doLogin();}">
+    <button class="btn btn-accent" id="loginBtn" type="button" onclick="doLogin()">Unlock GHUB</button>
+    <p id="loginErr" style="color:var(--danger);font-size:13px;margin-bottom:0;"></p>
   </div>
 
   <div id="appView" class="hidden">
@@ -78,7 +83,7 @@
     <div id="syncBanner" class="card hidden" style="border-left:4px solid var(--warn);">
       <small id="syncText" style="color:var(--warn);display:block;margin-bottom:8px;"></small>
       <div class="row">
-        <button class="btn btn-sm btn-accent" onclick="loadFleetData()">Retry</button>
+        <button class="btn btn-sm btn-accent" type="button" onclick="loadFleetData()">Retry</button>
         <a class="btn btn-sm" style="text-decoration:none;" id="directTestLink" target="_blank" rel="noopener">Test Endpoint</a>
       </div>
     </div>
@@ -101,7 +106,7 @@
 
     <div id="detailCard" class="card hidden">
       <div class="row">
-        <button class="btn btn-sm" style="background:var(--muted)" onclick="closeDetail()">← Fleet</button>
+        <button class="btn btn-sm" type="button" style="background:var(--muted)" onclick="closeDetail()">← Fleet</button>
         <span id="detailBadge"></span>
       </div>
       <h2 id="detailName" style="margin:10px 0 2px;"></h2>
@@ -111,10 +116,10 @@
       <div id="detailIssueBox" class="issue-box"></div>
 
       <div class="row" style="margin-top:12px;">
-        <button class="btn btn-sm" onclick="openFormFromDetail('Service')">Log Service</button>
-        <button class="btn btn-sm btn-danger" onclick="openFormFromDetail('Issue')">Report Issue</button>
-        <button class="btn btn-sm btn-ok hidden" id="detailSolveBtn" onclick="openResolveFromDetail()">Mark Solved</button>
-        <button class="btn btn-sm btn-accent hidden" id="detailEditBtn" onclick="openEditFromDetail()">Edit</button>
+        <button class="btn btn-sm" type="button" onclick="openFormFromDetail('Service')">Log Service</button>
+        <button class="btn btn-sm btn-danger" type="button" onclick="openFormFromDetail('Issue')">Report Issue</button>
+        <button class="btn btn-sm btn-ok hidden" type="button" id="detailSolveBtn" onclick="openResolveFromDetail()">Mark Solved</button>
+        <button class="btn btn-sm btn-accent hidden" type="button" id="detailEditBtn" onclick="openEditFromDetail()">Edit</button>
       </div>
 
       <hr style="border:none;border-top:1px solid var(--border);margin:14px 0 10px;">
@@ -129,7 +134,7 @@
     <div id="formCard" class="card hidden">
       <div class="row">
         <h3 id="formTitle" style="margin:0"></h3>
-        <button class="btn btn-sm" style="background:var(--muted)" onclick="closeForm()">Cancel</button>
+        <button class="btn btn-sm" type="button" style="background:var(--muted)" onclick="closeForm()">Cancel</button>
       </div>
       <small id="formSub"></small>
       <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">
@@ -160,14 +165,14 @@
       <label>Photo (Optional — uploads to Google Drive)</label>
       <input type="file" id="photoInput" accept="image/*" capture="environment">
 
-      <button class="btn btn-accent" id="submitBtn" onclick="submitLog()">Submit Log</button>
+      <button class="btn btn-accent" id="submitBtn" type="button" onclick="submitLog()">Submit Log</button>
       <p id="formMsg" style="font-size:13px;"></p>
     </div>
 
     <div id="resolveCard" class="card hidden">
       <div class="row">
         <h3 id="resolveTitle" style="margin:0">Mark Issue Solved</h3>
-        <button class="btn btn-sm" style="background:var(--muted)" onclick="closeResolve()">Cancel</button>
+        <button class="btn btn-sm" type="button" style="background:var(--muted)" onclick="closeResolve()">Cancel</button>
       </div>
       <small id="resolveSub" style="display:block;margin-top:4px;"></small>
       <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">
@@ -183,14 +188,14 @@
       <label for="resolveNotes">What fixed it? (Optional — added to maintenance record)</label>
       <textarea id="resolveNotes" rows="2" placeholder="Optional repair details..."></textarea>
 
-      <button class="btn btn-ok" id="confirmResolveBtn" onclick="confirmMarkSolved()">Confirm Solved & Add to Records</button>
+      <button class="btn btn-ok" id="confirmResolveBtn" type="button" onclick="confirmMarkSolved()">Confirm Solved & Add to Records</button>
       <p id="resolveMsg" style="font-size:13px;"></p>
     </div>
 
     <div id="editCard" class="card hidden">
       <div class="row">
         <h3 style="margin:0">Edit Equipment</h3>
-        <button class="btn btn-sm" style="background:var(--muted)" onclick="closeEdit()">Cancel</button>
+        <button class="btn btn-sm" type="button" style="background:var(--muted)" onclick="closeEdit()">Cancel</button>
       </div>
       <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">
 
@@ -227,7 +232,7 @@
         <option value="Out of Service">Out of Service</option>
       </select>
 
-      <button class="btn btn-accent" id="saveEditBtn" onclick="saveEquipmentEdit()">Save Changes</button>
+      <button class="btn btn-accent" id="saveEditBtn" type="button" onclick="saveEquipmentEdit()">Save Changes</button>
       <p id="editMsg" style="font-size:13px;"></p>
     </div>
 
@@ -236,7 +241,7 @@
         <h3 style="margin-top:0">Report Broken Equipment / Issue</h3>
         <label>Select Asset</label>
         <select id="issueAssetSelect"></select>
-        <button class="btn btn-danger" onclick="openIssueFromTab()">Continue to Issue Report</button>
+        <button class="btn btn-danger" type="button" onclick="openIssueFromTab()">Continue to Issue Report</button>
       </div>
     </div>
 
@@ -283,7 +288,7 @@
         <label>Assigned Crew (Optional)</label>
         <input type="text" id="newCrew" placeholder="e.g. Crew 1, Shop">
 
-        <button class="btn btn-accent" id="addEquipBtn" onclick="submitNewEquipment()">Save Equipment</button>
+        <button class="btn btn-accent" id="addEquipBtn" type="button" onclick="submitNewEquipment()">Save Equipment</button>
         <p id="addMsg" style="font-size:13px;"></p>
       </div>
     </div>
@@ -304,20 +309,113 @@
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbzSpqNvDNJ4YuNReSpQMw9J_wV26TCA77uAC9zH35CdsGfgcoR-Gppf1pKSr985evLy/exec';
 
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const OWNER_PIN = '5836';
 const ALLOWED_ADD_PINS = ['5836', '0346', '1340', '5067'];
 const LOCAL_USERS = {
-  '5836': { name: 'Groundhog Landscape Management', role: 'Leader', canAdd: true, canEdit: true },
-  '0346': { name: 'Cristian Gonzalez', role: 'Leader', canAdd: true, canEdit: false },
-  '1340': { name: 'Raymond Rodriguez', role: 'Leader', canAdd: true, canEdit: false },
-  '5067': { name: 'Kevin Michelini', role: 'Worker', canAdd: true, canEdit: false }
+  '5836': { name: 'Joseph', role: 'Leader', canAdd: true, canEdit: true },
+  '0346': { name: 'Cristian', role: 'Leader', canAdd: true, canEdit: false },
+  '1340': { name: 'Raymond', role: 'Leader', canAdd: true, canEdit: false },
+  '5067': { name: 'Kevin', role: 'Worker', canAdd: true, canEdit: false }
 };
 
-let state = { user: null, equipment: [], recentLogs: [], selected: null, editing: null, resolving: null, viewing: null, logType: 'Service' };
+let state = {
+  user: null,
+  equipment: [],
+  recentLogs: [],
+  selected: null,
+  editing: null,
+  resolving: null,
+  viewing: null,
+  logType: 'Service',
+  lastActivityAt: Date.now()
+};
+
+let idleInterval = null;
 
 function canUserEdit() {
   return Boolean(state.user && (state.user.pin === OWNER_PIN || state.user.canEdit));
 }
+
+function getFirstName(user) {
+  if (!user || !user.name) return 'USER';
+  return String(user.name).trim().split(/\s+/)[0] || 'USER';
+}
+
+function updateGreeting() {
+  const el = document.getElementById('userGreeting');
+  if (state.user) {
+    el.textContent = `Hi, ${getFirstName(state.user)}!`;
+    el.classList.remove('hidden');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+}
+
+function formatRemaining(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function resetIdleTimer() {
+  if (!state.user) return;
+  const now = Date.now();
+  state.lastActivityAt = now;
+  try { localStorage.setItem('ghub_last_activity', String(now)); } catch (_) {}
+  updateIdleBadge();
+}
+
+function updateIdleBadge() {
+  const badge = document.getElementById('idleTimerBadge');
+  if (!state.user) {
+    badge.classList.add('hidden');
+    return;
+  }
+  const remaining = IDLE_TIMEOUT_MS - (Date.now() - state.lastActivityAt);
+  badge.textContent = formatRemaining(remaining);
+  badge.classList.remove('hidden');
+}
+
+function startIdleWatcher() {
+  stopIdleWatcher();
+  updateIdleBadge();
+  idleInterval = setInterval(() => {
+    if (!state.user) return;
+    const elapsed = Date.now() - state.lastActivityAt;
+    if (elapsed >= IDLE_TIMEOUT_MS) {
+      logout('timeout');
+    } else {
+      updateIdleBadge();
+    }
+  }, 1000);
+}
+
+function stopIdleWatcher() {
+  if (idleInterval) {
+    clearInterval(idleInterval);
+    idleInterval = null;
+  }
+  document.getElementById('idleTimerBadge').classList.add('hidden');
+}
+
+['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
+  window.addEventListener(evt, () => {
+    if (state.user) resetIdleTimer();
+  }, { passive: true });
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.user) {
+    if (Date.now() - state.lastActivityAt >= IDLE_TIMEOUT_MS) {
+      logout('timeout');
+    } else {
+      updateIdleBadge();
+    }
+  }
+});
 
 const themes = ['auto','light','dark'];
 function cycleTheme() {
@@ -363,44 +461,64 @@ function jsonpRequest(params) {
 }
 
 function doLogin() {
-  const pin = document.getElementById('pinInput').value.trim();
+  const rawPin = document.getElementById('pinInput').value;
+  const pin = String(rawPin || '').replace(/\D/g, '').trim();
   const errEl = document.getElementById('loginErr');
   if (!pin) { errEl.textContent = 'Enter your PIN'; return; }
   errEl.textContent = '';
 
-  if (LOCAL_USERS[pin]) {
-    state.user = { ...LOCAL_USERS[pin], pin };
-    localStorage.setItem('ghub_user', JSON.stringify(state.user));
-    showAppShell();
-    loadFleetData();
+  const baseUser = LOCAL_USERS[pin];
+  if (!baseUser) {
+    errEl.textContent = 'Invalid PIN';
     return;
   }
 
-  errEl.textContent = 'Invalid PIN';
+  const now = Date.now();
+  state.user = { ...baseUser, pin };
+  state.lastActivityAt = now;
+  try {
+    localStorage.setItem('ghub_user', JSON.stringify(state.user));
+    localStorage.setItem('ghub_last_activity', String(now));
+  } catch (_) {}
+
+  document.getElementById('pinInput').value = '';
+  showAppShell();
+  startIdleWatcher();
+  loadFleetData();
 }
 
-function logout() {
-  localStorage.removeItem('ghub_user');
+function logout(reason) {
+  stopIdleWatcher();
+  try {
+    localStorage.removeItem('ghub_user');
+    localStorage.removeItem('ghub_last_activity');
+  } catch (_) {}
   state.user = null;
+  state.viewing = null;
+  state.selected = null;
+  state.editing = null;
+  state.resolving = null;
+  updateGreeting();
   document.getElementById('appView').classList.add('hidden');
   document.getElementById('logoutBtn').classList.add('hidden');
   document.getElementById('loginView').classList.remove('hidden');
   document.getElementById('pinInput').value = '';
+  document.getElementById('loginErr').textContent = reason === 'timeout'
+    ? 'Session timed out after 30 minutes of inactivity. Please sign in again.'
+    : '';
 }
 
 function showAppShell() {
+  updateGreeting();
   document.getElementById('loginView').classList.add('hidden');
   document.getElementById('appView').classList.remove('hidden');
   document.getElementById('logoutBtn').classList.remove('hidden');
-  if (state.user && state.user.role === 'Leader') {
-    document.getElementById('tabLeader').classList.remove('hidden');
-  }
-  if (state.user && (state.user.canAdd || ALLOWED_ADD_PINS.includes(state.user.pin))) {
-    document.getElementById('tabAdd').classList.remove('hidden');
-  }
-  const cached = localStorage.getItem('ghub_cache');
-  if (cached) {
-    try {
+  document.getElementById('tabLeader').classList.toggle('hidden', !(state.user && state.user.role === 'Leader'));
+  document.getElementById('tabAdd').classList.toggle('hidden', !(state.user && (state.user.canAdd || ALLOWED_ADD_PINS.includes(state.user.pin))));
+
+  try {
+    const cached = localStorage.getItem('ghub_cache');
+    if (cached) {
       const parsed = JSON.parse(cached);
       state.equipment = parsed.equipment || [];
       state.recentLogs = parsed.recentLogs || [];
@@ -409,8 +527,8 @@ function showAppShell() {
       renderDown();
       if (state.viewing) renderEquipmentDetail(state.viewing.Asset_ID);
       if (state.user && state.user.role === 'Leader') renderLeader();
-    } catch (_) {}
-  }
+    }
+  } catch (_) {}
 }
 
 function populateFleetControls() {
@@ -434,10 +552,12 @@ async function loadFleetData() {
     }
     state.equipment = res.equipment || [];
     state.recentLogs = res.recentLogs || [];
-    localStorage.setItem('ghub_cache', JSON.stringify({
-      equipment: state.equipment,
-      recentLogs: state.recentLogs
-    }));
+    try {
+      localStorage.setItem('ghub_cache', JSON.stringify({
+        equipment: state.equipment,
+        recentLogs: state.recentLogs
+      }));
+    } catch (_) {}
     banner.classList.add('hidden');
     populateFleetControls();
     renderFleet();
@@ -480,13 +600,13 @@ function renderFleet() {
     <div class="card">
       <div class="row"><strong>${e.Name}</strong>${statusBadge(e)}</div>
       <small>${e.Asset_ID || 'No Asset #'} • ${e.Make_Model || ''} ${e.Serial_VIN ? '• SN/VIN: '+e.Serial_VIN : ''}</small><br>
-      <small>Crew: ${e.Crew || 'Unassigned'} ${e.Meter_Type!=='Date' && e.Current_Reading ? `• ${e.Current_Reading}${e.Meter_Type}` : ''}</small>
+      <small>Crew: ${e.Crew || 'Unassigned'} ${e.Meter_Type!=='Date' && e.Current_Reading ? `• ${e.Current_Reading} ${e.Meter_Type}` : ''}</small>
       ${e.Known_Issue ? `<div style="color:var(--warn);font-size:12px;margin-top:4px;">⚠️ ${e.Known_Issue}</div>` : ''}
       <div class="row" style="margin-top:10px;">
-        <button class="btn btn-sm btn-accent" onclick="openEquipmentDetail('${e.Asset_ID}')">Clock In / View</button>
-        <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Service</button>
-        <button class="btn btn-sm btn-danger" onclick="openForm('${e.Asset_ID}','Issue')">Report Issue</button>
-        ${allowEdit ? `<button class="btn btn-sm" style="background:var(--muted)" onclick="openEdit('${e.Asset_ID}')">Edit</button>` : ''}
+        <button class="btn btn-sm btn-accent" type="button" onclick="openEquipmentDetail('${e.Asset_ID}')">Clock In / View</button>
+        <button class="btn btn-sm" type="button" onclick="openForm('${e.Asset_ID}','Service')">Log Service</button>
+        <button class="btn btn-sm btn-danger" type="button" onclick="openForm('${e.Asset_ID}','Issue')">Report Issue</button>
+        ${allowEdit ? `<button class="btn btn-sm" type="button" style="background:var(--muted)" onclick="openEdit('${e.Asset_ID}')">Edit</button>` : ''}
         ${e.Manual_URL ? `<a class="btn btn-sm btn-accent" style="text-decoration:none;" href="${e.Manual_URL}" target="_blank">Manual</a>` : ''}
       </div>
     </div>`).join('');
@@ -515,7 +635,7 @@ function renderEquipmentDetail(assetId) {
   document.getElementById('detailBadge').innerHTML = statusBadge(eq);
   document.getElementById('detailName').textContent = eq.Name;
   document.getElementById('detailMeta').textContent = `${eq.Asset_ID || 'No Asset #'} • ${eq.Category || ''} • ${eq.Make_Model || ''} ${eq.Serial_VIN ? '• SN/VIN: '+eq.Serial_VIN : ''}`;
-  document.getElementById('detailCrewMeter').textContent = `Crew: ${eq.Crew || 'Unassigned'} ${eq.Meter_Type!=='Date' && eq.Current_Reading ? `• Current: ${eq.Current_Reading}${eq.Meter_Type}` : ''}`;
+  document.getElementById('detailCrewMeter').textContent = `Crew: ${eq.Crew || 'Unassigned'} ${eq.Meter_Type!=='Date' && eq.Current_Reading ? `• Current: ${eq.Current_Reading} ${eq.Meter_Type}` : ''}`;
 
   const issueBox = document.getElementById('detailIssueBox');
   if (hasOpenAlert(eq)) {
@@ -579,10 +699,10 @@ function renderDown() {
           <strong>What's wrong:</strong> ${e.Known_Issue || 'No notes recorded yet.'}
         </div>
         <div class="row" style="margin-top:10px;">
-          <button class="btn btn-sm btn-accent" onclick="openEquipmentDetail('${e.Asset_ID}')">View / History</button>
-          <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Repair / Service</button>
-          <button class="btn btn-sm btn-ok" onclick="openResolve('${e.Asset_ID}')">Mark Solved</button>
-          <button class="btn btn-sm btn-danger" onclick="openForm('${e.Asset_ID}','Issue')">Update Issue</button>
+          <button class="btn btn-sm btn-accent" type="button" onclick="openEquipmentDetail('${e.Asset_ID}')">View / History</button>
+          <button class="btn btn-sm" type="button" onclick="openForm('${e.Asset_ID}','Service')">Log Repair / Service</button>
+          <button class="btn btn-sm btn-ok" type="button" onclick="openResolve('${e.Asset_ID}')">Mark Solved</button>
+          <button class="btn btn-sm btn-danger" type="button" onclick="openForm('${e.Asset_ID}','Issue')">Update Issue</button>
         </div>
       </div>`).join('')
     : '<div class="card"><small>✅ All equipment is currently active with no open breakdowns.</small></div>';
@@ -728,4 +848,102 @@ function openEdit(assetId) {
 function closeEdit() {
   state.editing = null;
   document.getElementById('editCard').classList.add('hidden');
-  if (
+  if (state.viewing) {
+    document.getElementById('detailCard').classList.remove('hidden');
+    renderEquipmentDetail(state.viewing.Asset_ID);
+  } else {
+    document.getElementById('fleetTab').classList.remove('hidden');
+  }
+}
+
+async function saveEquipmentEdit() {
+  if (!canUserEdit() || !state.editing) return;
+  const name = document.getElementById('editName').value.trim();
+  const msg = document.getElementById('editMsg');
+  if (!name) { msg.textContent = 'Display Name is required.'; return; }
+
+  const payload = {
+    action: 'editEquipment',
+    pin: state.user.pin,
+    techName: state.user.name,
+    originalAssetId: state.editing.Asset_ID,
+    assetId: document.getElementById('editAssetId').value.trim(),
+    name,
+    category: document.getElementById('editCategory').value,
+    makeModel: document.getElementById('editMakeModel').value.trim(),
+    serialVin: document.getElementById('editSerialVin').value.trim(),
+    currentReading: document.getElementById('editReading').value.trim(),
+    crew: document.getElementById('editCrew').value.trim() || 'Unassigned',
+    status: document.getElementById('editStatus').value
+  };
+
+  const btn = document.getElementById('saveEditBtn');
+  btn.disabled = true;
+  msg.textContent = 'Saving changes...';
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (res.ok) {
+      msg.textContent = '✅ Updated!';
+      setTimeout(() => { closeEdit(); loadFleetData(); }, 800);
+    } else {
+      msg.textContent = '❌ ' + (res.error || 'Could not update');
+    }
+  } catch (err) {
+    msg.textContent = '❌ Update failed: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function submitLog() {
+  const eq = state.selected;
+  const reading = document.getElementById('meterInput').value;
+  const serviceText = document.getElementById('servicePerformedInput').value.trim();
+  const services = serviceText ? [serviceText] : [];
+  const file = document.getElementById('photoInput').files[0];
+  let photoBase64 = '', photoName = '', photoType = '';
+  if (file) {
+    photoName = file.name; photoType = file.type;
+    photoBase64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+  }
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('formMsg').textContent = 'Saving...';
+  const payload = {
+    techName: state.user.name, role: state.user.role, assetId: eq.Asset_ID, assetName: eq.Name,
+    logType: state.logType, reading, services, severity: document.getElementById('severityInput').value,
+    notes: document.getElementById('notesInput').value, photoBase64, photoName, photoType
+  };
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (res.ok) {
+      document.getElementById('formMsg').textContent = '✅ Saved!';
+      setTimeout(() => { closeForm(); loadFleetData(); }, 800);
+    } else {
+      document.getElementById('formMsg').textContent = '❌ ' + res.error;
+    }
+  } catch (err) {
+    document.getElementById('formMsg').textContent = '❌ Save failed: ' + err.message;
+  } finally {
+    document.getElementById('submitBtn').disabled = false;
+  }
+}
+
+function toggleAddFields() {
+  const type = document.getElementById('newType').value;
+  const isVehicle = type === 'Trucks';
+  document.getElementById('vehicleFields').classList.toggle('hidden', !isVehicle);
+  document.getElementById('equipFields').classList.toggle('hidden', isVehicle);
+}
+
+async function submitNewEquipment() {
+  const category = document.getElementById
