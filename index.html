@@ -275,22 +275,31 @@ function applyTheme() {
 }
 applyTheme();
 
-async function apiGet(params) {
-  const qs = new URLSearchParams(params).toString();
-  let resp;
-  try {
-    resp = await fetch(`${API_URL}?${qs}`, { redirect: 'follow' });
-  } catch (netErr) {
-    throw new Error(`Fetch failed (${netErr.message})`);
-  }
-  const text = await resp.text();
-  const cleaned = text.trim().replace(/^[a-zA-Z0-9_$.]+\(([\s\S]*)\);?\s*$/, '$1');
-  try {
-    return JSON.parse(cleaned);
-  } catch (e) {
-    const snippet = cleaned.slice(0, 120).replace(/</g, '&lt;');
-    throw new Error(`HTTP ${resp.status} non-JSON: ${snippet || 'empty'}`);
-  }
+function apiGet(params) {
+  return new Promise((resolve, reject) => {
+    const cbName = 'ghub_cb_' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script');
+    const timer = setTimeout(() => {
+      delete window[cbName];
+      script.remove();
+      reject(new Error('Script load timed out'));
+    }, 15000);
+    window[cbName] = (data) => {
+      clearTimeout(timer);
+      delete window[cbName];
+      script.remove();
+      resolve(data);
+    };
+    script.onerror = () => {
+      clearTimeout(timer);
+      delete window[cbName];
+      script.remove();
+      reject(new Error('Script tag blocked or returned non-JS'));
+    };
+    const qs = new URLSearchParams({ ...params, callback: cbName }).toString();
+    script.src = `${API_URL}?${qs}`;
+    document.body.appendChild(script);
+  });
 }
 
 async function doLogin() {
@@ -343,6 +352,7 @@ async function enterApp() {
   if (state.user.canAdd || ALLOWED_ADD_PINS.includes(state.user.pin)) {
     document.getElementById('tabAdd').classList.remove('hidden');
   }
+  document.getElementById('equipmentList').innerHTML = `<div class="card"><small>Loading fleet data...</small></div>`;
   try {
     const res = await apiGet({ action: 'init' });
     if (!res || !res.ok) {
@@ -383,7 +393,7 @@ function renderFleet() {
     <div class="card">
       <div class="row"><strong>${e.Name}</strong>${statusBadge(e)}</div>
       <small>${e.Asset_ID || 'No Asset #'} • ${e.Make_Model || ''} ${e.Serial_VIN ? '• SN/VIN: '+e.Serial_VIN : ''}</small><br>
-      <small>Crew: ${e.Crew || 'Unassigned'} ${e.Meter_Type!=='Date' && e.Current_Reading ? `• ${e.Current_Reading}${e.Meter_Type}` : ''}</small>
+      <small>Crew: ${e.Crew || 'Unassigned'} ${e.Meter_Type!=='Date' && e.Current_Reading ? `• ${e.Current_Reading} ${e.Meter_Type}` : ''}</small>
       ${e.Known_Issue ? `<div style="color:var(--warn);font-size:12px;margin-top:4px;">⚠️ ${e.Known_Issue}</div>` : ''}
       <div class="row" style="margin-top:10px;">
         <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Service</button>
@@ -589,3 +599,54 @@ async function submitNewEquipment() {
     meterType: isVehicle ? 'Miles' : (document.getElementById('newHours').value ? 'Hours' : 'Date'),
     initialReading: isVehicle
       ? document.getElementById('newMileage').value.trim()
+      : document.getElementById('newHours').value.trim(),
+    purchaseDate: document.getElementById('newPurchaseDate').value,
+    crew: document.getElementById('newCrew').value.trim() || 'Unassigned'
+  };
+
+  const btn = document.getElementById('addEquipBtn');
+  btn.disabled = true;
+  msg.textContent = 'Saving equipment...';
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(r => r.json());
+    if (res.ok) {
+      msg.textContent = '✅ Equipment added!';
+      setTimeout(() => { showTab('fleet'); enterApp(); }, 800);
+    } else {
+      msg.textContent = '❌ ' + (res.error || 'Could not save');
+    }
+  } catch (err) {
+    msg.textContent = '❌ Save failed: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function showTab(t) {
+  ['fleet','down','issue','add','leader'].forEach(k => {
+    document.getElementById(k+'Tab').classList.toggle('hidden', k!==t);
+    document.getElementById('tab'+k[0].toUpperCase()+k.slice(1)).classList.toggle('active', k===t);
+  });
+  document.getElementById('formCard').classList.add('hidden');
+  document.getElementById('editCard').classList.add('hidden');
+}
+
+function renderLeader() {
+  const alerts = state.equipment.filter(e => e.Status !== 'Active' || (Number(e.Oil_Interval)>0 && (Number(e.Current_Reading)-Number(e.Last_Oil_Service_Reading))>=Number(e.Oil_Interval)*0.9));
+  document.getElementById('leaderAlerts').innerHTML = alerts.length
+    ? alerts.map(e=>`<div style="padding:8px 0;border-bottom:1px solid var(--border);"><strong>${e.Name}</strong> ${statusBadge(e)}<br><small>${e.Known_Issue || 'Approaching/Past oil interval'}</small></div>`).join('')
+    : '<small>No active alerts.</small>';
+  document.getElementById('leaderLogs').innerHTML = state.recentLogs.map(l =>
+    `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;"><strong>${l.Asset_Name}</strong> (${l.Log_Type}) — ${l.Tech_Name}<br><small>${l.Services_Performed} ${l.Notes ? '• '+l.Notes : ''}</small>${l.Photo_URL ? ` <a href="${l.Photo_URL}" target="_blank">Photo</a>` : ''}</div>`).join('');
+}
+
+const saved = localStorage.getItem('ghub_user');
+if (saved) { state.user = JSON.parse(saved); enterApp(); }
+</script>
+</body>
+</html>
