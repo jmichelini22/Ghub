@@ -375,10 +375,10 @@ var IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 var OWNER_PIN = '5836';
 var ALLOWED_ADD_PINS = ['5836', '1385', '9644', '5067'];
 var LOCAL_USERS = {
-  '5836': { name: 'Joseph', role: 'Leader', canAdd: true, canEdit: true, canService: true },
+  '5836': { name: 'Joe', role: 'Leader', canAdd: true, canEdit: true, canService: true },
   '1385': { name: 'Cristian', role: 'Leader', canAdd: true, canEdit: false, canService: true },
   '9644': { name: 'Raymond', role: 'Leader', canAdd: true, canEdit: false, canService: true },
-  '5067': { name: 'Kevin', role: 'Worker', canAdd: true, canEdit: false, canService: true },
+  '5067': { name: 'Kevin', role: 'Worker', canAdd: true, canEdit: true, canService: true },
   '4209': { name: 'User', role: 'Crew', canAdd: false, canEdit: false, canService: false }
 };
 
@@ -681,4 +681,347 @@ function renderFleet() {
   var allowEdit = canUserEdit();
   var allowService = canUserService();
   var list = state.equipment.filter(function(e) { return (grp === 'All' || e.Category === grp) && (crw === 'All' || e.Crew === crw); });
-  document.getElementById('equipmentList').innerHTML =
+  document.getElementById('equipmentList').innerHTML = list.map(function(e) {
+    return '<div class="card">' +
+      '<div class="row"><strong>' + e.Name + '</strong>' + statusBadge(e) + '</div>' +
+      '<small>' + (e.Asset_ID || 'No Asset #') + ' • ' + (e.Make_Model || '') + (e.Serial_VIN ? ' • SN/VIN: ' + e.Serial_VIN : '') + '</small><br>' +
+      '<small>Crew: ' + (e.Crew || 'Unassigned') + (e.Meter_Type !== 'Date' && e.Current_Reading ? ' • ' + e.Current_Reading + ' ' + e.Meter_Type : '') + '</small>' +
+      (e.Known_Issue ? '<div style="color:var(--warn);font-size:12px;margin-top:4px;">⚠️ ' + e.Known_Issue + '</div>' : '') +
+      '<div class="row" style="margin-top:10px;">' +
+        '<button class="btn btn-sm btn-accent" type="button" onclick="openEquipmentDetail(\'' + e.Asset_ID + '\')">Clock In / View</button>' +
+        (allowService ? '<button class="btn btn-sm" type="button" onclick="openForm(\'' + e.Asset_ID + '\',\'Service\')">Log Service</button>' : '') +
+        '<button class="btn btn-sm btn-danger" type="button" onclick="openForm(\'' + e.Asset_ID + '\',\'Issue\')">Report Issue</button>' +
+        (allowEdit ? '<button class="btn btn-sm" type="button" style="background:var(--muted)" onclick="openEdit(\'' + e.Asset_ID + '\')">Edit</button>' : '') +
+        (e.Manual_URL ? '<a class="btn btn-sm btn-accent" style="text-decoration:none;" href="' + e.Manual_URL + '" target="_blank">Manual</a>' : '') +
+      '</div></div>';
+  }).join('');
+}
+
+function hideAllSubViews() {
+  ['homeTab','fleetTab','downTab','issueTab','addTab','alertsTab','detailCard','formCard','resolveCard','editCard'].forEach(function(id) {
+    document.getElementById(id).classList.add('hidden');
+  });
+}
+
+function openEquipmentDetail(assetId) {
+  var eq = state.equipment.find(function(x) { return x.Asset_ID === assetId; });
+  if (!eq) return;
+  state.viewing = eq;
+  hideAllSubViews();
+  document.getElementById('detailCard').classList.remove('hidden');
+  renderEquipmentDetail(assetId);
+}
+
+function renderEquipmentDetail(assetId) {
+  var eq = state.equipment.find(function(x) { return x.Asset_ID === assetId; }) || state.viewing;
+  if (!eq) return;
+  state.viewing = eq;
+  var allowService = canUserService();
+  document.getElementById('detailBadge').innerHTML = statusBadge(eq);
+  document.getElementById('detailName').textContent = eq.Name;
+  document.getElementById('detailMeta').textContent = (eq.Asset_ID || 'No Asset #') + ' • ' + (eq.Category || '') + ' • ' + (eq.Make_Model || '') + (eq.Serial_VIN ? ' • SN/VIN: ' + eq.Serial_VIN : '');
+  document.getElementById('detailCrewMeter').textContent = 'Crew: ' + (eq.Crew || 'Unassigned') + (eq.Meter_Type !== 'Date' && eq.Current_Reading ? ' • Current: ' + eq.Current_Reading + ' ' + eq.Meter_Type : '');
+  var issueBox = document.getElementById('detailIssueBox');
+  if (hasOpenAlert(eq)) {
+    issueBox.style.borderLeft = '4px solid ' + (eq.Status === 'Out of Service' ? 'var(--danger)' : 'var(--warn)');
+    issueBox.innerHTML = '<strong>Open Issue / Alert:</strong> ' + (eq.Known_Issue || 'Needs attention / service interval reached.');
+    document.getElementById('detailSolveBtn').classList.toggle('hidden', !allowService);
+  } else {
+    issueBox.style.borderLeft = '4px solid var(--ok)';
+    issueBox.innerHTML = '<strong>Open Issues:</strong> None — equipment is active.';
+    document.getElementById('detailSolveBtn').classList.add('hidden');
+  }
+  document.getElementById('detailServiceBtn').classList.toggle('hidden', !allowService);
+  document.getElementById('detailEditBtn').classList.toggle('hidden', !canUserEdit());
+  var logs = state.recentLogs.filter(function(l) {
+    return (eq.Asset_ID && l.Asset_ID === eq.Asset_ID) || (!eq.Asset_ID && l.Asset_Name === eq.Name);
+  });
+  document.getElementById('detailHistory').innerHTML = logs.length
+    ? logs.map(function(l) {
+        return '<div class="history-item">' +
+          '<div class="row"><strong>' + (l.Log_Type || 'Log') + '</strong><small>' + (l.Timestamp || l.Date || '') + '</small></div>' +
+          '<small>By ' + (l.Tech_Name || 'Crew') + (l.Reading ? ' • ' + l.Reading : '') + '</small><br>' +
+          '<span>' + (l.Services_Performed || '') + '</span>' +
+          (l.Notes ? '<br><small>' + l.Notes + '</small>' : '') +
+          (l.Photo_URL ? ' <a href="' + l.Photo_URL + '" target="_blank">Photo</a>' : '') +
+        '</div>';
+      }).join('')
+    : '<small>No service or issue history recorded yet for this item.</small>';
+}
+
+function closeDetail() { state.viewing = null; showTab('fleet'); }
+function openFormFromDetail(type) { if (state.viewing) openForm(state.viewing.Asset_ID, type); }
+function openResolveFromDetail() { if (state.viewing) openResolve(state.viewing.Asset_ID); }
+function openEditFromDetail() { if (state.viewing) openEdit(state.viewing.Asset_ID); }
+
+function renderDown() {
+  var down = state.equipment.filter(function(e) { return e.Status === 'Out of Service' || e.Status === 'Needs Attention Soon'; });
+  var allowService = canUserService();
+  document.getElementById('tabDown').textContent = down.length ? 'Down (' + down.length + ')' : 'Down';
+  down.sort(function(a, b) { return a.Status === 'Out of Service' ? -1 : 1; });
+  document.getElementById('downList').innerHTML = down.length
+    ? down.map(function(e) {
+        return '<div class="card" style="border-left: 4px solid ' + (e.Status === 'Out of Service' ? 'var(--danger)' : 'var(--warn)') + ';">' +
+          '<div class="row"><strong>' + e.Name + '</strong>' + statusBadge(e) + '</div>' +
+          '<small>' + (e.Asset_ID || 'No Asset #') + ' • ' + (e.Make_Model || '') + ' • SN/VIN: ' + (e.Serial_VIN || 'N/A') + '</small>' +
+          '<div style="margin-top:8px;padding:8px;border-radius:8px;background:var(--bg);font-size:13px;"><strong>What\'s wrong:</strong> ' + (e.Known_Issue || 'No notes recorded yet.') + '</div>' +
+          '<div class="row" style="margin-top:10px;">' +
+            '<button class="btn btn-sm btn-accent" type="button" onclick="openEquipmentDetail(\'' + e.Asset_ID + '\')">View / History</button>' +
+            (allowService ? '<button class="btn btn-sm" type="button" onclick="openForm(\'' + e.Asset_ID + '\',\'Service\')">Log Repair / Service</button>' : '') +
+            (allowService ? '<button class="btn btn-sm btn-ok" type="button" onclick="openResolve(\'' + e.Asset_ID + '\')">Mark Solved</button>' : '') +
+            '<button class="btn btn-sm btn-danger" type="button" onclick="openForm(\'' + e.Asset_ID + '\',\'Issue\')">Update Issue</button>' +
+          '</div></div>';
+      }).join('')
+    : '<div class="card"><small>✅ All equipment is currently active with no open breakdowns.</small></div>';
+}
+
+function openForm(assetId, type) {
+  if (type === 'Service' && !canUserService()) return;
+  var eq = state.equipment.find(function(x) { return x.Asset_ID === assetId; });
+  if (!eq) return;
+  state.selected = eq; state.logType = type;
+  hideAllSubViews();
+  document.getElementById('formCard').classList.remove('hidden');
+  document.getElementById('formTitle').textContent = type + ': ' + eq.Name;
+  document.getElementById('formSub').textContent = (eq.Asset_ID || 'No Asset #') + ' • SN/VIN: ' + (eq.Serial_VIN || 'N/A');
+  document.getElementById('meterWrap').classList.toggle('hidden', eq.Meter_Type === 'Date');
+  document.getElementById('meterLabel').textContent = 'Current ' + eq.Meter_Type + ' (Last: ' + (eq.Current_Reading || 0) + ')';
+  document.getElementById('meterInput').value = eq.Current_Reading || '';
+  document.getElementById('serviceWrap').classList.toggle('hidden', type !== 'Service');
+  document.getElementById('servicePerformedInput').value = '';
+  document.getElementById('severityWrap').classList.toggle('hidden', type !== 'Issue');
+  document.getElementById('notesInput').value = '';
+  document.getElementById('photoInput').value = '';
+  document.getElementById('formMsg').textContent = '';
+  document.getElementById('meterInput').oninput = function() {
+    var val = Number(document.getElementById('meterInput').value);
+    document.getElementById('meterWarn').style.display = val < Number(eq.Current_Reading) ? 'block' : 'none';
+  };
+}
+
+function openIssueFromTab() { openForm(document.getElementById('issueAssetSelect').value, 'Issue'); }
+function closeForm() {
+  document.getElementById('formCard').classList.add('hidden');
+  if (state.viewing) { document.getElementById('detailCard').classList.remove('hidden'); renderEquipmentDetail(state.viewing.Asset_ID); }
+  else document.getElementById('fleetTab').classList.remove('hidden');
+}
+
+function openResolve(assetId) {
+  if (!canUserService()) return;
+  var eq = state.equipment.find(function(x) { return x.Asset_ID === assetId; });
+  if (!eq) return;
+  state.resolving = eq;
+  var today = new Date().toISOString().split('T')[0];
+  hideAllSubViews();
+  document.getElementById('resolveCard').classList.remove('hidden');
+  document.getElementById('resolveTitle').textContent = 'Resolve: ' + eq.Name;
+  document.getElementById('resolveSub').textContent = eq.Known_Issue ? 'Issue: ' + eq.Known_Issue : 'Service interval due';
+  document.getElementById('resolveDate').value = today;
+  document.getElementById('resolveMeterWrap').classList.toggle('hidden', eq.Meter_Type === 'Date');
+  document.getElementById('resolveMeterLabel').textContent = 'Current ' + (eq.Meter_Type || 'Mileage / Hours') + ' (Last: ' + (eq.Current_Reading || 0) + ')';
+  document.getElementById('resolveReading').value = eq.Current_Reading || '';
+  document.getElementById('resolveNotes').value = '';
+  document.getElementById('resolveMsg').textContent = '';
+}
+
+function closeResolve() {
+  state.resolving = null;
+  document.getElementById('resolveCard').classList.add('hidden');
+  if (state.viewing) { document.getElementById('detailCard').classList.remove('hidden'); renderEquipmentDetail(state.viewing.Asset_ID); }
+  else document.getElementById('fleetTab').classList.remove('hidden');
+}
+
+async function confirmMarkSolved() {
+  if (!canUserService()) return;
+  var eq = state.resolving;
+  if (!eq) return;
+  var dateResolved = document.getElementById('resolveDate').value;
+  var reading = document.getElementById('resolveReading').value.trim();
+  var extraNotes = document.getElementById('resolveNotes').value.trim();
+  var msg = document.getElementById('resolveMsg');
+  var isServiceDue = Number(eq.Oil_Interval) > 0 && (Number(eq.Current_Reading) - Number(eq.Last_Oil_Service_Reading)) >= Number(eq.Oil_Interval) * 0.9;
+  var serviceLabel = eq.Known_Issue ? 'Resolved Issue: ' + eq.Known_Issue : (isServiceDue ? 'Oil / Service Interval Completed' : 'Alert Resolved');
+  var combinedNotes = [dateResolved ? 'Date solved: ' + dateResolved : '', extraNotes].filter(Boolean).join(' • ');
+  var payload = {
+    techName: state.user.name, role: state.user.role, assetId: eq.Asset_ID, assetName: eq.Name,
+    logType: 'Service', date: dateResolved, reading: reading || eq.Current_Reading || '',
+    services: [serviceLabel], severity: 'Routine', notes: combinedNotes || 'Marked solved from GHUB.',
+    status: 'Active', clearIssue: true
+  };
+  var btn = document.getElementById('confirmResolveBtn');
+  btn.disabled = true;
+  msg.textContent = 'Saving to maintenance records...';
+  try {
+    var res = await fetch(API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) }).then(function(r) { return r.json(); });
+    if (res && res.ok) { msg.textContent = '✅ Marked solved & logged!'; setTimeout(function() { closeResolve(); loadFleetData(); }, 700); }
+    else msg.textContent = '❌ ' + ((res && res.error) || 'Could not clear alert');
+  } catch (err) { msg.textContent = '❌ Save failed: ' + err.message; }
+  finally { btn.disabled = false; }
+}
+
+function openEdit(assetId) {
+  if (!canUserEdit()) return;
+  var eq = state.equipment.find(function(x) { return x.Asset_ID === assetId; });
+  if (!eq) return;
+  state.editing = eq;
+  hideAllSubViews();
+  document.getElementById('editCard').classList.remove('hidden');
+  document.getElementById('editAssetId').value = eq.Asset_ID || '';
+  document.getElementById('editName').value = eq.Name || '';
+  document.getElementById('editCategory').value = eq.Category || 'Trucks';
+  document.getElementById('editMakeModel').value = eq.Make_Model || '';
+  document.getElementById('editSerialVin').value = eq.Serial_VIN || '';
+  document.getElementById('editReading').value = eq.Current_Reading !== undefined && eq.Current_Reading !== null ? eq.Current_Reading : '';
+  document.getElementById('editCrew').value = eq.Crew || '';
+  document.getElementById('editStatus').value = eq.Status || 'Active';
+  document.getElementById('editMsg').textContent = '';
+}
+
+function closeEdit() {
+  state.editing = null;
+  document.getElementById('editCard').classList.add('hidden');
+  if (state.viewing) { document.getElementById('detailCard').classList.remove('hidden'); renderEquipmentDetail(state.viewing.Asset_ID); }
+  else document.getElementById('fleetTab').classList.remove('hidden');
+}
+
+async function saveEquipmentEdit() {
+  if (!canUserEdit() || !state.editing) return;
+  var name = document.getElementById('editName').value.trim();
+  var msg = document.getElementById('editMsg');
+  if (!name) { msg.textContent = 'Display Name is required.'; return; }
+  var payload = {
+    action: 'editEquipment', pin: state.user.pin, techName: state.user.name,
+    originalAssetId: state.editing.Asset_ID, assetId: document.getElementById('editAssetId').value.trim(),
+    name: name, category: document.getElementById('editCategory').value,
+    makeModel: document.getElementById('editMakeModel').value.trim(),
+    serialVin: document.getElementById('editSerialVin').value.trim(),
+    currentReading: document.getElementById('editReading').value.trim(),
+    crew: document.getElementById('editCrew').value.trim() || 'Unassigned',
+    status: document.getElementById('editStatus').value
+  };
+  var btn = document.getElementById('saveEditBtn');
+  btn.disabled = true;
+  msg.textContent = 'Saving changes...';
+  try {
+    var res = await fetch(API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) }).then(function(r) { return r.json(); });
+    if (res.ok) { msg.textContent = '✅ Updated!'; setTimeout(function() { closeEdit(); loadFleetData(); }, 800); }
+    else msg.textContent = '❌ ' + (res.error || 'Could not update');
+  } catch (err) { msg.textContent = '❌ Update failed: ' + err.message; }
+  finally { btn.disabled = false; }
+}
+
+async function submitLog() {
+  if (state.logType === 'Service' && !canUserService()) return;
+  var eq = state.selected;
+  var reading = document.getElementById('meterInput').value;
+  var serviceText = document.getElementById('servicePerformedInput').value.trim();
+  var services = serviceText ? [serviceText] : [];
+  var file = document.getElementById('photoInput').files[0];
+  var photoBase64 = '', photoName = '', photoType = '';
+  if (file) {
+    photoName = file.name; photoType = file.type;
+    photoBase64 = await new Promise(function(res) { var r = new FileReader(); r.onload = function() { res(r.result); }; r.readAsDataURL(file); });
+  }
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('formMsg').textContent = 'Saving...';
+  var payload = {
+    techName: state.user.name, role: state.user.role, assetId: eq.Asset_ID, assetName: eq.Name,
+    logType: state.logType, reading: reading, services: services, severity: document.getElementById('severityInput').value,
+    notes: document.getElementById('notesInput').value, photoBase64: photoBase64, photoName: photoName, photoType: photoType
+  };
+  try {
+    var res = await fetch(API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) }).then(function(r) { return r.json(); });
+    if (res.ok) { document.getElementById('formMsg').textContent = '✅ Saved!'; setTimeout(function() { closeForm(); loadFleetData(); }, 800); }
+    else document.getElementById('formMsg').textContent = '❌ ' + res.error;
+  } catch (err) { document.getElementById('formMsg').textContent = '❌ Save failed: ' + err.message; }
+  finally { document.getElementById('submitBtn').disabled = false; }
+}
+
+function toggleAddFields() {
+  var isVehicle = document.getElementById('newType').value === 'Trucks';
+  document.getElementById('vehicleFields').classList.toggle('hidden', !isVehicle);
+  document.getElementById('equipFields').classList.toggle('hidden', isVehicle);
+}
+
+async function submitNewEquipment() {
+  if (!state.user || !state.user.canAdd) return;
+  var category = document.getElementById('newType').value;
+  var isVehicle = category === 'Trucks';
+  var name = document.getElementById('newName').value.trim();
+  var msg = document.getElementById('addMsg');
+  if (!name) { msg.textContent = 'Please enter a Display Name.'; return; }
+  var payload = {
+    action: 'addEquipment', pin: state.user.pin, techName: state.user.name, role: state.user.role,
+    category: category, assetId: document.getElementById('newAssetId').value.trim(), name: name,
+    makeModel: isVehicle ? document.getElementById('newYMM').value.trim() : (document.getElementById('newBrand').value.trim() + ' ' + document.getElementById('newModel').value.trim()).trim(),
+    serialVin: isVehicle ? document.getElementById('newVehicleVin').value.trim() : document.getElementById('newEquipVin').value.trim(),
+    meterType: isVehicle ? 'Miles' : (document.getElementById('newHours').value ? 'Hours' : 'Date'),
+    initialReading: isVehicle ? document.getElementById('newMileage').value.trim() : document.getElementById('newHours').value.trim(),
+    purchaseDate: document.getElementById('newPurchaseDate').value,
+    crew: document.getElementById('newCrew').value.trim() || 'Unassigned'
+  };
+  var btn = document.getElementById('addEquipBtn');
+  btn.disabled = true;
+  msg.textContent = 'Saving equipment...';
+  try {
+    var res = await fetch(API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) }).then(function(r) { return r.json(); });
+    if (res.ok) { msg.textContent = '✅ Equipment added!'; setTimeout(function() { showTab('fleet'); loadFleetData(); }, 800); }
+    else msg.textContent = '❌ ' + (res.error || 'Could not save');
+  } catch (err) { msg.textContent = '❌ Save failed: ' + err.message; }
+  finally { btn.disabled = false; }
+}
+
+function showTab(t) {
+  state.viewing = null;
+  hideAllSubViews();
+  document.getElementById(t + 'Tab').classList.remove('hidden');
+  ['home','fleet','down','issue','add','alerts'].forEach(function(k) {
+    var el = document.getElementById('tab' + k[0].toUpperCase() + k.slice(1));
+    if (el) el.classList.toggle('active', k === t);
+  });
+}
+
+function renderAlerts() {
+  var alerts = state.equipment.filter(function(e) {
+    return e.Status !== 'Active' || (Number(e.Oil_Interval) > 0 && (Number(e.Current_Reading) - Number(e.Last_Oil_Service_Reading)) >= Number(e.Oil_Interval) * 0.9);
+  });
+  document.getElementById('alertsList').innerHTML = alerts.length
+    ? alerts.map(function(e) {
+        return '<div style="padding:10px 0;border-bottom:1px solid var(--border);">' +
+          '<div class="row"><strong>' + e.Name + '</strong>' + statusBadge(e) + '</div>' +
+          '<small>' + (e.Known_Issue || 'Approaching/Past oil interval') + '</small>' +
+          '<div class="row" style="margin-top:8px;">' +
+            '<button class="btn btn-sm btn-accent" type="button" onclick="openEquipmentDetail(\'' + e.Asset_ID + '\')">Open Asset</button>' +
+            '<button class="btn btn-sm btn-ok" type="button" onclick="openResolve(\'' + e.Asset_ID + '\')">Mark Solved</button>' +
+            '<button class="btn btn-sm" type="button" onclick="openForm(\'' + e.Asset_ID + '\',\'Service\')">Log Repair</button>' +
+          '</div></div>';
+      }).join('')
+    : '<small>No active alerts.</small>';
+  document.getElementById('alertsLogs').innerHTML = state.recentLogs.map(function(l) {
+    return '<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;"><strong>' + l.Asset_Name + '</strong> (' + l.Log_Type + ') — ' + l.Tech_Name + '<br><small>' + l.Services_Performed + (l.Notes ? ' • ' + l.Notes : '') + '</small>' + (l.Photo_URL ? ' <a href="' + l.Photo_URL + '" target="_blank">Photo</a>' : '') + '</div>';
+  }).join('');
+}
+
+try {
+  var saved = localStorage.getItem('ghub_user');
+  var lastAct = Number(localStorage.getItem('ghub_last_activity') || '0');
+  if (saved) {
+    var parsed = JSON.parse(saved);
+    if (parsed && parsed.pin && LOCAL_USERS[String(parsed.pin)]) {
+      if (lastAct && (Date.now() - lastAct) >= IDLE_TIMEOUT_MS) {
+        logout('timeout');
+      } else {
+        state.user = Object.assign({}, LOCAL_USERS[String(parsed.pin)], { pin: String(parsed.pin) });
+        state.lastActivityAt = lastAct || Date.now();
+        showAppShell();
+        startIdleWatcher();
+        loadFleetData();
+      }
+    } else {
+      localStorage.removeItem('ghub_user');
+    }
+  }
+} catch (e) {}
+</script>
+</body>
+</html>
