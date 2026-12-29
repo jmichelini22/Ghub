@@ -43,6 +43,9 @@
   .hidden { display:none; }
   .row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
   small { color:var(--muted); }
+  .issue-box { margin-top:10px; padding:10px; border-radius:8px; background:var(--bg); border:1px solid var(--border); font-size:13px; }
+  .history-item { padding:8px 0; border-bottom:1px solid var(--border); font-size:13px; }
+  .history-item:last-child { border-bottom:none; }
 </style>
 </head>
 <body>
@@ -94,6 +97,29 @@
         </select>
       </div>
       <div id="equipmentList"></div>
+    </div>
+
+    <div id="detailCard" class="card hidden">
+      <div class="row">
+        <button class="btn btn-sm" style="background:var(--muted)" onclick="closeDetail()">← Fleet</button>
+        <span id="detailBadge"></span>
+      </div>
+      <h2 id="detailName" style="margin:10px 0 2px;"></h2>
+      <small id="detailMeta" style="display:block;"></small>
+      <small id="detailCrewMeter" style="display:block;margin-top:2px;"></small>
+
+      <div id="detailIssueBox" class="issue-box"></div>
+
+      <div class="row" style="margin-top:12px;">
+        <button class="btn btn-sm" onclick="openFormFromDetail('Service')">Log Service</button>
+        <button class="btn btn-sm btn-danger" onclick="openFormFromDetail('Issue')">Report Issue</button>
+        <button class="btn btn-sm btn-ok hidden" id="detailSolveBtn" onclick="openResolveFromDetail()">Mark Solved</button>
+        <button class="btn btn-sm btn-accent hidden" id="detailEditBtn" onclick="openEditFromDetail()">Edit</button>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0 10px;">
+      <h3 style="margin:0 0 6px;font-size:15px;">Service & Issue History</h3>
+      <div id="detailHistory"></div>
     </div>
 
     <div id="downTab" class="hidden">
@@ -287,7 +313,7 @@ const LOCAL_USERS = {
   '5067': { name: 'Kevin Michelini', role: 'Worker', canAdd: true, canEdit: false }
 };
 
-let state = { user: null, equipment: [], recentLogs: [], selected: null, editing: null, resolving: null, logType: 'Service' };
+let state = { user: null, equipment: [], recentLogs: [], selected: null, editing: null, resolving: null, viewing: null, logType: 'Service' };
 
 function canUserEdit() {
   return Boolean(state.user && (state.user.pin === OWNER_PIN || state.user.canEdit));
@@ -381,6 +407,7 @@ function showAppShell() {
       populateFleetControls();
       renderFleet();
       renderDown();
+      if (state.viewing) renderEquipmentDetail(state.viewing.Asset_ID);
       if (state.user && state.user.role === 'Leader') renderLeader();
     } catch (_) {}
   }
@@ -415,6 +442,7 @@ async function loadFleetData() {
     populateFleetControls();
     renderFleet();
     renderDown();
+    if (state.viewing) renderEquipmentDetail(state.viewing.Asset_ID);
     if (state.user && state.user.role === 'Leader') renderLeader();
   } catch (err) {
     banner.classList.remove('hidden');
@@ -423,6 +451,13 @@ async function loadFleetData() {
       document.getElementById('equipmentList').innerHTML = `<div class="card"><small>No fleet rows loaded yet. Tap Retry or add/log equipment once synced.</small></div>`;
     }
   }
+}
+
+function hasOpenAlert(eq) {
+  const isDown = eq.Status === 'Out of Service' || eq.Status === 'Needs Attention Soon';
+  const oilDue = Number(eq.Oil_Interval) > 0 &&
+    (Number(eq.Current_Reading) - Number(eq.Last_Oil_Service_Reading)) >= Number(eq.Oil_Interval) * 0.9;
+  return Boolean(isDown || eq.Known_Issue || oilDue);
 }
 
 function statusBadge(eq) {
@@ -448,12 +483,87 @@ function renderFleet() {
       <small>Crew: ${e.Crew || 'Unassigned'} ${e.Meter_Type!=='Date' && e.Current_Reading ? `• ${e.Current_Reading}${e.Meter_Type}` : ''}</small>
       ${e.Known_Issue ? `<div style="color:var(--warn);font-size:12px;margin-top:4px;">⚠️ ${e.Known_Issue}</div>` : ''}
       <div class="row" style="margin-top:10px;">
+        <button class="btn btn-sm btn-accent" onclick="openEquipmentDetail('${e.Asset_ID}')">Clock In / View</button>
         <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Service</button>
         <button class="btn btn-sm btn-danger" onclick="openForm('${e.Asset_ID}','Issue')">Report Issue</button>
-        ${allowEdit ? `<button class="btn btn-sm btn-accent" onclick="openEdit('${e.Asset_ID}')">Edit</button>` : ''}
+        ${allowEdit ? `<button class="btn btn-sm" style="background:var(--muted)" onclick="openEdit('${e.Asset_ID}')">Edit</button>` : ''}
         ${e.Manual_URL ? `<a class="btn btn-sm btn-accent" style="text-decoration:none;" href="${e.Manual_URL}" target="_blank">Manual</a>` : ''}
       </div>
     </div>`).join('');
+}
+
+function hideAllSubViews() {
+  ['fleetTab','downTab','issueTab','addTab','leaderTab','detailCard','formCard','resolveCard','editCard'].forEach(id => {
+    document.getElementById(id).classList.add('hidden');
+  });
+}
+
+function openEquipmentDetail(assetId) {
+  const eq = state.equipment.find(x => x.Asset_ID === assetId);
+  if (!eq) return;
+  state.viewing = eq;
+  hideAllSubViews();
+  document.getElementById('detailCard').classList.remove('hidden');
+  renderEquipmentDetail(assetId);
+}
+
+function renderEquipmentDetail(assetId) {
+  const eq = state.equipment.find(x => x.Asset_ID === assetId) || state.viewing;
+  if (!eq) return;
+  state.viewing = eq;
+
+  document.getElementById('detailBadge').innerHTML = statusBadge(eq);
+  document.getElementById('detailName').textContent = eq.Name;
+  document.getElementById('detailMeta').textContent = `${eq.Asset_ID || 'No Asset #'} • ${eq.Category || ''} • ${eq.Make_Model || ''} ${eq.Serial_VIN ? '• SN/VIN: '+eq.Serial_VIN : ''}`;
+  document.getElementById('detailCrewMeter').textContent = `Crew: ${eq.Crew || 'Unassigned'} ${eq.Meter_Type!=='Date' && eq.Current_Reading ? `• Current: ${eq.Current_Reading}${eq.Meter_Type}` : ''}`;
+
+  const issueBox = document.getElementById('detailIssueBox');
+  if (hasOpenAlert(eq)) {
+    issueBox.style.borderLeft = `4px solid ${eq.Status === 'Out of Service' ? 'var(--danger)' : 'var(--warn)'}`;
+    issueBox.innerHTML = `<strong>Open Issue / Alert:</strong> ${eq.Known_Issue || 'Needs attention / service interval reached.'}`;
+    document.getElementById('detailSolveBtn').classList.remove('hidden');
+  } else {
+    issueBox.style.borderLeft = '4px solid var(--ok)';
+    issueBox.innerHTML = '<strong>Open Issues:</strong> None — equipment is active.';
+    document.getElementById('detailSolveBtn').classList.add('hidden');
+  }
+
+  document.getElementById('detailEditBtn').classList.toggle('hidden', !canUserEdit());
+
+  const logs = state.recentLogs.filter(l =>
+    (eq.Asset_ID && l.Asset_ID === eq.Asset_ID) ||
+    (!eq.Asset_ID && l.Asset_Name === eq.Name)
+  );
+  document.getElementById('detailHistory').innerHTML = logs.length
+    ? logs.map(l => `
+      <div class="history-item">
+        <div class="row"><strong>${l.Log_Type || 'Log'}</strong><small>${l.Timestamp || l.Date || ''}</small></div>
+        <small>By ${l.Tech_Name || 'Crew'}${l.Reading ? ` • ${l.Reading}` : ''}</small><br>
+        <span>${l.Services_Performed || ''}</span>
+        ${l.Notes ? `<br><small>${l.Notes}</small>` : ''}
+        ${l.Photo_URL ? ` <a href="${l.Photo_URL}" target="_blank">Photo</a>` : ''}
+      </div>`).join('')
+    : '<small>No service or issue history recorded yet for this item.</small>';
+}
+
+function closeDetail() {
+  state.viewing = null;
+  showTab('fleet');
+}
+
+function openFormFromDetail(type) {
+  if (!state.viewing) return;
+  openForm(state.viewing.Asset_ID, type);
+}
+
+function openResolveFromDetail() {
+  if (!state.viewing) return;
+  openResolve(state.viewing.Asset_ID);
+}
+
+function openEditFromDetail() {
+  if (!state.viewing) return;
+  openEdit(state.viewing.Asset_ID);
 }
 
 function renderDown() {
@@ -469,6 +579,7 @@ function renderDown() {
           <strong>What's wrong:</strong> ${e.Known_Issue || 'No notes recorded yet.'}
         </div>
         <div class="row" style="margin-top:10px;">
+          <button class="btn btn-sm btn-accent" onclick="openEquipmentDetail('${e.Asset_ID}')">View / History</button>
           <button class="btn btn-sm" onclick="openForm('${e.Asset_ID}','Service')">Log Repair / Service</button>
           <button class="btn btn-sm btn-ok" onclick="openResolve('${e.Asset_ID}')">Mark Solved</button>
           <button class="btn btn-sm btn-danger" onclick="openForm('${e.Asset_ID}','Issue')">Update Issue</button>
@@ -481,14 +592,8 @@ function openForm(assetId, type) {
   const eq = state.equipment.find(x=>x.Asset_ID===assetId);
   if (!eq) return;
   state.selected = eq; state.logType = type;
+  hideAllSubViews();
   document.getElementById('formCard').classList.remove('hidden');
-  document.getElementById('resolveCard').classList.add('hidden');
-  document.getElementById('editCard').classList.add('hidden');
-  document.getElementById('fleetTab').classList.add('hidden');
-  document.getElementById('downTab').classList.add('hidden');
-  document.getElementById('issueTab').classList.add('hidden');
-  document.getElementById('addTab').classList.add('hidden');
-  document.getElementById('leaderTab').classList.add('hidden');
   document.getElementById('formTitle').textContent = `${type}: ${eq.Name}`;
   document.getElementById('formSub').textContent = `${eq.Asset_ID || 'No Asset #'} • SN/VIN: ${eq.Serial_VIN || 'N/A'}`;
   document.getElementById('meterWrap').classList.toggle('hidden', eq.Meter_Type === 'Date');
@@ -509,7 +614,12 @@ function openForm(assetId, type) {
 function openIssueFromTab() { openForm(document.getElementById('issueAssetSelect').value, 'Issue'); }
 function closeForm() {
   document.getElementById('formCard').classList.add('hidden');
-  document.getElementById('fleetTab').classList.remove('hidden');
+  if (state.viewing) {
+    document.getElementById('detailCard').classList.remove('hidden');
+    renderEquipmentDetail(state.viewing.Asset_ID);
+  } else {
+    document.getElementById('fleetTab').classList.remove('hidden');
+  }
 }
 
 function openResolve(assetId) {
@@ -517,14 +627,8 @@ function openResolve(assetId) {
   if (!eq) return;
   state.resolving = eq;
   const today = new Date().toISOString().split('T')[0];
+  hideAllSubViews();
   document.getElementById('resolveCard').classList.remove('hidden');
-  document.getElementById('formCard').classList.add('hidden');
-  document.getElementById('editCard').classList.add('hidden');
-  document.getElementById('fleetTab').classList.add('hidden');
-  document.getElementById('downTab').classList.add('hidden');
-  document.getElementById('issueTab').classList.add('hidden');
-  document.getElementById('addTab').classList.add('hidden');
-  document.getElementById('leaderTab').classList.add('hidden');
   document.getElementById('resolveTitle').textContent = `Resolve: ${eq.Name}`;
   document.getElementById('resolveSub').textContent = eq.Known_Issue ? `Issue: ${eq.Known_Issue}` : 'Service interval due';
   document.getElementById('resolveDate').value = today;
@@ -538,7 +642,12 @@ function openResolve(assetId) {
 function closeResolve() {
   state.resolving = null;
   document.getElementById('resolveCard').classList.add('hidden');
-  document.getElementById('fleetTab').classList.remove('hidden');
+  if (state.viewing) {
+    document.getElementById('detailCard').classList.remove('hidden');
+    renderEquipmentDetail(state.viewing.Asset_ID);
+  } else {
+    document.getElementById('fleetTab').classList.remove('hidden');
+  }
 }
 
 async function confirmMarkSolved() {
@@ -601,4 +710,22 @@ async function confirmMarkSolved() {
 function openEdit(assetId) {
   if (!canUserEdit()) return;
   const eq = state.equipment.find(x => x.Asset_ID === assetId);
-  if (!eq
+  if (!eq) return;
+  state.editing = eq;
+  hideAllSubViews();
+  document.getElementById('editCard').classList.remove('hidden');
+  document.getElementById('editAssetId').value = eq.Asset_ID || '';
+  document.getElementById('editName').value = eq.Name || '';
+  document.getElementById('editCategory').value = eq.Category || 'Trucks';
+  document.getElementById('editMakeModel').value = eq.Make_Model || '';
+  document.getElementById('editSerialVin').value = eq.Serial_VIN || '';
+  document.getElementById('editReading').value = eq.Current_Reading ?? '';
+  document.getElementById('editCrew').value = eq.Crew || '';
+  document.getElementById('editStatus').value = eq.Status || 'Active';
+  document.getElementById('editMsg').textContent = '';
+}
+
+function closeEdit() {
+  state.editing = null;
+  document.getElementById('editCard').classList.add('hidden');
+  if (
